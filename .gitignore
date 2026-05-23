@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+out/
+*.log
+data/*.json
+data/*.log
+data/electron-cache/
+data/electron-crashes/
+data/electron-logs/
+data/electron-session/
+data/electron-user-data/
+data/backups/
+data/verification-*.png
+.DS_Store
+Thumbs.db

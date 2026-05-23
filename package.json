@@ -1,0 +1,18 @@
+{
+  "name": "codex-calendar-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A lightweight desktop floating calendar assistant.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "preview": "node scripts/preview-server.cjs",
+    "start": "electron .",
+    "lark:listen": "node scripts/lark-bot-bridge.cjs",
+    "wechat:kf": "node scripts/wechat-kf-bridge.cjs",
+    "test": "node tests/rules.test.cjs && node tests/obsidian.test.cjs && node tests/candidates.test.cjs && node tests/gmail.test.cjs",
+    "check": "node --check scripts/preview-server.cjs && node --check scripts/lark-bot-bridge.cjs && node --check scripts/wechat-kf-bridge.cjs && node --check src/app.js && node --check src/rules.js && node --check src/obsidian.js && node --check src/candidates.js && node --check src/gmail.js && node --check src/seed.js && node --check electron/main.cjs && node --check electron/preload.cjs && node --check tests/obsidian.test.cjs && node --check tests/candidates.test.cjs && node --check tests/gmail.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7"
+  }
+}

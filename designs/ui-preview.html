@@ -1,0 +1,2234 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Codex日历助手 - 皓月白界面预览</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --moon: #fbfbf7;
+        --moon-2: #f4f4ee;
+        --veil: rgba(255, 255, 251, 0.7);
+        --veil-strong: rgba(255, 255, 252, 0.9);
+        --ink: #20231f;
+        --ink-soft: #525750;
+        --muted: #8a9088;
+        --line: rgba(31, 36, 31, 0.12);
+        --line-soft: rgba(31, 36, 31, 0.07);
+        --jade: #08796d;
+        --peony: #d5584c;
+        --gold: #c99638;
+        --iris: #6862c7;
+        --shadow: 0 28px 80px rgba(39, 45, 40, 0.16);
+        --hairline: 0 0 0 1px rgba(31, 36, 31, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 1160px;
+        background:
+          linear-gradient(90deg, rgba(32, 35, 32, 0.028) 1px, transparent 1px) 0 0 / 36px 36px,
+          linear-gradient(0deg, rgba(32, 35, 32, 0.026) 1px, transparent 1px) 0 0 / 36px 36px,
+          linear-gradient(150deg, #f7f7f1 0%, #eeefe9 48%, #f8f4ea 100%);
+        color: var(--ink);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          "Microsoft YaHei", sans-serif;
+        letter-spacing: 0;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      .page {
+        width: min(1480px, calc(100vw - 52px));
+        margin: 0 auto;
+        padding: 30px 0 60px;
+      }
+
+      .board-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 28px;
+        margin-bottom: 26px;
+      }
+
+      .title-mark {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .moon-sigil {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: rgba(255, 255, 252, 0.72);
+        box-shadow: var(--hairline), 0 18px 44px rgba(41, 46, 42, 0.12);
+      }
+
+      .moon-sigil::before {
+        content: "";
+        position: absolute;
+        inset: 8px 7px 8px 13px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(8, 121, 109, 0.7);
+        border-left-color: transparent;
+      }
+
+      .moon-sigil::after {
+        content: "";
+        position: absolute;
+        right: 10px;
+        top: 12px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--peony);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 1.1;
+        font-weight: 760;
+      }
+
+      .board-head p {
+        width: 700px;
+        margin: 7px 0 0;
+        color: var(--ink-soft);
+        font-size: 14px;
+        line-height: 1.72;
+      }
+
+      .tone-strip {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 10px;
+        border: 1px solid var(--line-soft);
+        background: rgba(255, 255, 251, 0.62);
+        backdrop-filter: blur(16px);
+        box-shadow: 0 18px 48px rgba(39, 45, 40, 0.09);
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .tone {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1px rgba(31, 36, 31, 0.08);
+      }
+
+      .tone.moon {
+        background: #fffefa;
+      }
+
+      .tone.jade {
+        background: var(--jade);
+      }
+
+      .tone.peony {
+        background: var(--peony);
+      }
+
+      .tone.gold {
+        background: var(--gold);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+      }
+
+      .shot {
+        position: relative;
+        min-height: 660px;
+        overflow: hidden;
+        border: 1px solid rgba(31, 36, 31, 0.08);
+        border-radius: 8px;
+        background:
+          linear-gradient(90deg, rgba(255, 255, 255, 0.4), transparent 38%, rgba(255, 252, 243, 0.5)),
+          #f4f5ef;
+        box-shadow: 0 22px 58px rgba(39, 45, 40, 0.1);
+      }
+
+      .shot.wide {
+        grid-column: span 2;
+        min-height: 620px;
+      }
+
+      .shot.month-shot {
+        min-height: 700px;
+      }
+
+      .shot-caption {
+        position: absolute;
+        top: 18px;
+        left: 18px;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid var(--line-soft);
+        background: rgba(255, 255, 252, 0.66);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 16px 38px rgba(39, 45, 40, 0.08);
+        color: #343831;
+        font-size: 12px;
+        font-weight: 720;
+      }
+
+      .caption-mark {
+        width: 14px;
+        height: 14px;
+        border: 1.5px solid rgba(8, 121, 109, 0.72);
+        border-left-color: transparent;
+        border-radius: 50%;
+      }
+
+      .lunar-bg {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 252, 0.84), rgba(244, 245, 239, 0.72)),
+          repeating-linear-gradient(90deg, transparent 0 54px, rgba(31, 36, 31, 0.03) 54px 55px);
+      }
+
+      .soft-arc {
+        position: absolute;
+        border: 1px solid rgba(8, 121, 109, 0.14);
+        border-left-color: transparent;
+        border-bottom-color: transparent;
+        border-radius: 50%;
+      }
+
+      .soft-arc.one {
+        width: 420px;
+        height: 420px;
+        right: 90px;
+        top: 72px;
+      }
+
+      .soft-arc.two {
+        width: 680px;
+        height: 680px;
+        left: -230px;
+        bottom: -280px;
+        border-color: rgba(201, 150, 56, 0.13);
+        border-left-color: transparent;
+      }
+
+      .paper-window {
+        position: absolute;
+        border: 1px solid rgba(31, 36, 31, 0.08);
+        background: rgba(255, 255, 252, 0.44);
+        box-shadow: 0 28px 74px rgba(39, 45, 40, 0.11);
+        backdrop-filter: blur(24px);
+      }
+
+      .paper-window.one {
+        top: 104px;
+        left: 82px;
+        width: 378px;
+        height: 248px;
+      }
+
+      .paper-window.two {
+        right: 88px;
+        bottom: 110px;
+        width: 310px;
+        height: 210px;
+      }
+
+      .paper-window::before {
+        content: "";
+        position: absolute;
+        top: 22px;
+        left: 22px;
+        width: 78px;
+        height: 5px;
+        background: rgba(31, 36, 31, 0.11);
+        box-shadow:
+          0 34px 0 rgba(31, 36, 31, 0.07),
+          0 68px 0 rgba(31, 36, 31, 0.06);
+      }
+
+      .launcher {
+        position: absolute;
+        right: 44px;
+        bottom: 62px;
+        width: 226px;
+        height: 48px;
+        display: grid;
+        grid-template-columns: 38px 1fr 20px;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 12px 5px 6px;
+        border: 1px solid rgba(8, 121, 109, 0.2);
+        border-radius: 999px;
+        background: rgba(255, 255, 252, 0.62);
+        backdrop-filter: blur(24px);
+        box-shadow: 0 20px 54px rgba(39, 45, 40, 0.14);
+      }
+
+      .launcher::before {
+        content: "";
+        position: absolute;
+        inset: -6px -8px;
+        border: 1px solid rgba(8, 121, 109, 0.1);
+        border-left-color: transparent;
+        border-radius: 999px;
+      }
+
+      .launcher-mark {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: rgba(8, 121, 109, 0.1);
+        box-shadow: inset 0 0 0 1px rgba(8, 121, 109, 0.18);
+      }
+
+      .launcher-mark::before {
+        content: "";
+        position: absolute;
+        inset: 8px 7px 8px 12px;
+        border: 2px solid var(--jade);
+        border-left-color: transparent;
+        border-radius: 50%;
+      }
+
+      .launcher-main {
+        min-width: 0;
+      }
+
+      .launcher-main strong,
+      .launcher-main span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .launcher-main strong {
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .launcher-main span {
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .pulse-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--peony);
+        box-shadow: 0 0 0 5px rgba(213, 88, 76, 0.11);
+      }
+
+      .mini-month {
+        position: absolute;
+        top: 104px;
+        right: 72px;
+        width: 194px;
+        padding: 14px;
+        border: 1px solid rgba(31, 36, 31, 0.08);
+        background: rgba(255, 255, 252, 0.64);
+        backdrop-filter: blur(24px);
+        box-shadow: 0 24px 62px rgba(39, 45, 40, 0.12);
+      }
+
+      .mini-month-head {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 12px;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .mini-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+      }
+
+      .mini-grid span {
+        display: grid;
+        place-items: center;
+        height: 18px;
+        color: var(--muted);
+        font-size: 9px;
+      }
+
+      .mini-grid .has {
+        color: var(--jade);
+        font-weight: 780;
+        background: rgba(8, 121, 109, 0.08);
+        border-radius: 50%;
+      }
+
+      .mini-grid .today {
+        color: #fff;
+        font-weight: 800;
+        background: var(--peony);
+        border-radius: 50%;
+      }
+
+      .ghost-dock {
+        position: absolute;
+        right: 72px;
+        bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px;
+        border: 1px solid rgba(31, 36, 31, 0.08);
+        background: rgba(255, 255, 252, 0.42);
+        backdrop-filter: blur(20px);
+      }
+
+      .ghost-dock span {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: rgba(8, 121, 109, 0.11);
+      }
+
+      .ghost-dock span:nth-child(2) {
+        background: rgba(201, 150, 56, 0.18);
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+      }
+
+      .ghost-dock span:nth-child(3) {
+        background: rgba(104, 98, 199, 0.14);
+        border-radius: 4px 50% 50% 50%;
+      }
+
+      .panel-wrap {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 74px 34px 36px;
+      }
+
+      .glass-panel {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid rgba(31, 36, 31, 0.09);
+        background: rgba(255, 255, 252, 0.68);
+        backdrop-filter: blur(28px);
+        box-shadow: var(--shadow);
+      }
+
+      .glass-panel::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          linear-gradient(90deg, rgba(255, 255, 255, 0.54), transparent 18% 72%, rgba(255, 255, 255, 0.24)),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 46%);
+      }
+
+      .mobile-panel {
+        width: 398px;
+        height: 552px;
+      }
+
+      .wide-panel {
+        width: 760px;
+        height: 500px;
+      }
+
+      .panel-head {
+        position: relative;
+        z-index: 1;
+        height: 76px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 18px 14px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .kicker {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 740;
+      }
+
+      .panel-title {
+        margin-top: 4px;
+        font-size: 20px;
+        line-height: 1;
+        font-weight: 780;
+      }
+
+      .icon-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .icon {
+        position: relative;
+        width: 34px;
+        height: 34px;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 252, 0.42);
+        color: #252a24;
+        box-shadow: inset 0 0 0 1px rgba(31, 36, 31, 0.1);
+      }
+
+      .icon::before,
+      .icon::after {
+        content: "";
+        position: absolute;
+        opacity: 0.72;
+      }
+
+      .icon.back::before {
+        left: 13px;
+        top: 11px;
+        width: 9px;
+        height: 9px;
+        border-left: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(45deg);
+      }
+
+      .icon.next::before {
+        right: 13px;
+        top: 11px;
+        width: 9px;
+        height: 9px;
+        border-right: 1.5px solid currentColor;
+        border-top: 1.5px solid currentColor;
+        transform: rotate(45deg);
+      }
+
+      .icon.add {
+        color: #fff;
+        background: var(--jade);
+      }
+
+      .icon.add::before {
+        inset: 9px 16px;
+        border: 0;
+        width: 2px;
+        background: currentColor;
+      }
+
+      .icon.add::after {
+        inset: 16px 9px;
+        border: 0;
+        height: 2px;
+        background: currentColor;
+      }
+
+      .icon.close::before {
+        inset: 10px 16px;
+        border: 0;
+        width: 1.5px;
+        background: currentColor;
+        transform: rotate(45deg);
+      }
+
+      .icon.close::after {
+        inset: 10px 16px;
+        border: 0;
+        width: 1.5px;
+        background: currentColor;
+        transform: rotate(-45deg);
+      }
+
+      .icon.sync::before {
+        inset: 8px 11px 12px;
+        border-bottom: 0;
+        border-left-color: transparent;
+        border-radius: 50%;
+      }
+
+      .icon.sync::after {
+        inset: 18px 15px 8px;
+        border: 0;
+        width: 0;
+        height: 0;
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 6px solid currentColor;
+      }
+
+      .timeline-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-rows: 1fr auto;
+      }
+
+      .timeline {
+        position: relative;
+        padding: 18px 18px 12px 70px;
+      }
+
+      .axis {
+        position: absolute;
+        top: 20px;
+        bottom: 18px;
+        left: 22px;
+        width: 36px;
+        color: var(--muted);
+        font-size: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .axis span {
+        position: absolute;
+        right: 0;
+        transform: translateY(-50%);
+      }
+
+      .axis-line {
+        position: absolute;
+        top: 20px;
+        bottom: 18px;
+        left: 70px;
+        width: 1px;
+        background: var(--line);
+      }
+
+      .time-mark {
+        position: absolute;
+        left: 70px;
+        right: 18px;
+        height: 1px;
+        background: var(--line-soft);
+      }
+
+      .now-line {
+        position: absolute;
+        left: 70px;
+        right: 18px;
+        height: 2px;
+        background: var(--peony);
+        box-shadow: 0 0 0 5px rgba(213, 88, 76, 0.09);
+      }
+
+      .now-line::before {
+        content: "";
+        position: absolute;
+        left: -5px;
+        top: -4px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--peony);
+      }
+
+      .event {
+        position: absolute;
+        left: 86px;
+        right: 22px;
+        display: grid;
+        grid-template-columns: 24px 1fr auto;
+        align-items: center;
+        gap: 10px;
+        min-height: 58px;
+        padding: 9px 12px 9px 9px;
+        border: 1px solid rgba(31, 36, 31, 0.08);
+        background: rgba(255, 255, 252, 0.72);
+        box-shadow: 0 16px 40px rgba(39, 45, 40, 0.08);
+      }
+
+      .event-symbol {
+        position: relative;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: rgba(8, 121, 109, 0.08);
+      }
+
+      .event-symbol::before {
+        content: "";
+        position: absolute;
+        inset: 5px 4px 5px 8px;
+        border: 1.5px solid var(--jade);
+        border-left-color: transparent;
+        border-radius: 50%;
+      }
+
+      .event.peony .event-symbol {
+        background: rgba(213, 88, 76, 0.1);
+      }
+
+      .event.peony .event-symbol::before {
+        border-color: var(--peony);
+        border-left-color: transparent;
+      }
+
+      .event.iris .event-symbol {
+        background: rgba(104, 98, 199, 0.1);
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+        border-radius: 0;
+      }
+
+      .event.iris .event-symbol::before {
+        inset: 7px;
+        border: 0;
+        background: var(--iris);
+        border-radius: 50%;
+      }
+
+      .event.gold .event-symbol {
+        background: rgba(201, 150, 56, 0.13);
+      }
+
+      .event.gold .event-symbol::before {
+        inset: 6px;
+        border: 1.5px solid var(--gold);
+        border-radius: 2px;
+        transform: rotate(45deg);
+      }
+
+      .event strong {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+
+      .event span {
+        display: block;
+        margin-top: 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .event time {
+        color: #2c312b;
+        font-size: 11px;
+        font-weight: 780;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .opportunity {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: 30px 1fr 32px;
+        align-items: center;
+        gap: 10px;
+        margin: 0 14px 14px;
+        padding: 9px 10px;
+        border: 1px solid rgba(201, 150, 56, 0.24);
+        background: rgba(255, 247, 225, 0.62);
+      }
+
+      .op-icon {
+        position: relative;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: rgba(255, 255, 252, 0.68);
+      }
+
+      .op-icon::before {
+        content: "";
+        position: absolute;
+        inset: 7px 9px;
+        border: 1.5px solid var(--gold);
+        border-top: 0;
+        border-radius: 0 0 10px 10px;
+      }
+
+      .op-icon::after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        left: 13px;
+        width: 2px;
+        height: 12px;
+        background: var(--gold);
+      }
+
+      .opportunity strong {
+        display: block;
+        font-size: 12px;
+      }
+
+      .opportunity span {
+        display: block;
+        margin-top: 2px;
+        color: #756137;
+        font-size: 10px;
+      }
+
+      .plain-icon {
+        position: relative;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 252, 0.54);
+        color: #4c4f4a;
+        box-shadow: inset 0 0 0 1px rgba(31, 36, 31, 0.08);
+      }
+
+      .plain-icon[aria-label="查看"]::before,
+      .plain-icon[aria-label="同步"]::before {
+        content: "";
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        width: 8px;
+        height: 8px;
+        border-right: 1.5px solid currentColor;
+        border-top: 1.5px solid currentColor;
+        transform: rotate(45deg);
+      }
+
+      .plain-icon[aria-label="查看"]::after,
+      .plain-icon[aria-label="同步"]::after {
+        content: "";
+        position: absolute;
+        left: 9px;
+        top: 14px;
+        width: 12px;
+        height: 1.5px;
+        background: currentColor;
+      }
+
+      .plan-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 14px 18px 0;
+      }
+
+      .tab {
+        height: 36px;
+        border: 1px solid var(--line-soft);
+        background: rgba(255, 255, 252, 0.42);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 760;
+      }
+
+      .tab.active {
+        border-color: rgba(8, 121, 109, 0.22);
+        background: rgba(8, 121, 109, 0.08);
+        color: #174f49;
+      }
+
+      .plan-main,
+      .review-main {
+        display: grid;
+        align-content: start;
+        gap: 12px;
+        padding: 16px 18px 18px;
+      }
+
+      .focus {
+        padding: 12px 12px 12px 16px;
+        border-left: 2px solid rgba(8, 121, 109, 0.52);
+        background: rgba(255, 255, 252, 0.48);
+      }
+
+      .focus label,
+      .note label {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 780;
+      }
+
+      .focus strong {
+        display: block;
+        margin-top: 6px;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+
+      .task {
+        display: grid;
+        grid-template-columns: 26px 1fr auto;
+        align-items: center;
+        gap: 10px;
+        min-height: 52px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line-soft);
+        background: rgba(255, 255, 252, 0.26);
+      }
+
+      .task-mark {
+        position: relative;
+        width: 22px;
+        height: 22px;
+        border: 1.5px solid rgba(31, 36, 31, 0.16);
+        border-radius: 50%;
+      }
+
+      .task.done .task-mark {
+        border-color: var(--jade);
+        background: rgba(8, 121, 109, 0.12);
+      }
+
+      .task.done .task-mark::before {
+        content: "";
+        position: absolute;
+        left: 6px;
+        top: 4px;
+        width: 6px;
+        height: 10px;
+        border: solid var(--jade);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+
+      .task strong {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+
+      .task span {
+        display: block;
+        margin-top: 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .tag {
+        min-width: 42px;
+        max-width: 68px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: center;
+        padding: 5px 7px;
+        border-radius: 999px;
+        background: rgba(213, 88, 76, 0.1);
+        color: #8a2d25;
+        font-size: 10px;
+        font-weight: 780;
+      }
+
+      .tag.iris {
+        background: rgba(104, 98, 199, 0.1);
+        color: #403aa0;
+      }
+
+      .tag.jade {
+        background: rgba(8, 121, 109, 0.09);
+        color: #14594f;
+      }
+
+      .quick-add {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .quick-plus {
+        position: relative;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: rgba(8, 121, 109, 0.09);
+      }
+
+      .quick-plus::before,
+      .quick-plus::after {
+        content: "";
+        position: absolute;
+        background: var(--jade);
+      }
+
+      .quick-plus::before {
+        width: 2px;
+        height: 12px;
+        left: 11px;
+        top: 6px;
+      }
+
+      .quick-plus::after {
+        height: 2px;
+        width: 12px;
+        top: 11px;
+        left: 6px;
+      }
+
+      .month-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-columns: 1fr 238px;
+      }
+
+      .month-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        grid-auto-rows: 1fr;
+        gap: 8px;
+        padding: 18px;
+        border-right: 1px solid var(--line-soft);
+      }
+
+      .day {
+        position: relative;
+        min-width: 0;
+        padding: 8px;
+        border: 1px solid rgba(31, 36, 31, 0.06);
+        background: rgba(255, 255, 252, 0.36);
+      }
+
+      .day.muted {
+        opacity: 0.36;
+      }
+
+      .day.selected {
+        border-color: rgba(8, 121, 109, 0.24);
+        background: rgba(8, 121, 109, 0.08);
+      }
+
+      .day-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 780;
+      }
+
+      .density {
+        display: flex;
+        align-items: end;
+        gap: 3px;
+        height: 24px;
+        margin-top: 10px;
+      }
+
+      .density i {
+        width: 5px;
+        border-radius: 99px;
+        background: var(--jade);
+      }
+
+      .density i:nth-child(2) {
+        background: var(--peony);
+      }
+
+      .density i:nth-child(3) {
+        background: var(--iris);
+      }
+
+      .day-note {
+        margin-top: 7px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--ink-soft);
+        font-size: 9px;
+      }
+
+      .month-side {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 14px;
+        padding: 18px;
+      }
+
+      .side-title {
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .side-title strong {
+        display: block;
+        font-size: 16px;
+      }
+
+      .side-title span {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .mini-list {
+        display: grid;
+        align-content: start;
+        gap: 8px;
+      }
+
+      .mini-row {
+        display: grid;
+        grid-template-columns: 46px 1fr;
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line-soft);
+        font-size: 11px;
+      }
+
+      .mini-row time {
+        color: var(--jade);
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .side-meter {
+        padding: 12px 0 2px;
+        border-top: 1px solid var(--line-soft);
+      }
+
+      .side-meter span {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .side-meter strong {
+        display: block;
+        margin-top: 5px;
+        font-size: 18px;
+      }
+
+      .note {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .note p {
+        margin: 7px 0 0;
+        color: #2d322d;
+        font-size: 13px;
+        line-height: 1.58;
+      }
+
+      .sync-row {
+        display: grid;
+        grid-template-columns: 30px 1fr 42px;
+        align-items: center;
+        gap: 10px;
+        margin-top: 2px;
+        padding: 10px;
+        border: 1px solid rgba(201, 150, 56, 0.22);
+        background: rgba(255, 247, 225, 0.58);
+      }
+
+      .sync-row strong {
+        display: block;
+        font-size: 12px;
+      }
+
+      .sync-row span {
+        display: block;
+        margin-top: 2px;
+        color: #756137;
+        font-size: 10px;
+      }
+
+      .ai-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-columns: 1fr 300px;
+      }
+
+      .source {
+        padding: 18px;
+        border-right: 1px solid var(--line-soft);
+      }
+
+      .source-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .message {
+        margin-top: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line-soft);
+        font-size: 13px;
+        line-height: 1.72;
+      }
+
+      .candidate {
+        padding: 18px;
+      }
+
+      .candidate-box {
+        min-height: 100%;
+        padding: 14px;
+        border: 1px solid rgba(8, 121, 109, 0.18);
+        background: rgba(255, 255, 252, 0.48);
+      }
+
+      .candidate-box h3 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .field-list {
+        display: grid;
+        gap: 9px;
+        margin: 16px 0;
+      }
+
+      .field {
+        display: grid;
+        grid-template-columns: 52px 1fr;
+        gap: 10px;
+        align-items: center;
+        min-height: 29px;
+        font-size: 12px;
+      }
+
+      .field span {
+        color: var(--muted);
+      }
+
+      .candidate-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .action {
+        height: 34px;
+        border: 1px solid rgba(31, 36, 31, 0.11);
+        background: rgba(255, 255, 252, 0.5);
+        color: #30352f;
+        font-size: 12px;
+        font-weight: 760;
+      }
+
+      .action.confirm {
+        border-color: rgba(8, 121, 109, 0.42);
+        background: var(--jade);
+        color: #fff;
+      }
+
+      .action.ignore {
+        grid-column: span 2;
+        color: var(--muted);
+      }
+
+      .detail-panel {
+        width: 820px;
+        height: 522px;
+      }
+
+      .detail-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-columns: 286px 1fr;
+      }
+
+      .context-pane {
+        padding: 18px;
+        border-right: 1px solid var(--line-soft);
+      }
+
+      .context-day {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 760;
+      }
+
+      .context-title {
+        margin-top: 6px;
+        font-size: 18px;
+        font-weight: 780;
+      }
+
+      .thin-timeline {
+        position: relative;
+        height: 318px;
+        margin-top: 18px;
+        padding-left: 44px;
+      }
+
+      .thin-timeline::before {
+        content: "";
+        position: absolute;
+        top: 6px;
+        bottom: 6px;
+        left: 34px;
+        width: 1px;
+        background: var(--line);
+      }
+
+      .thin-time {
+        position: absolute;
+        left: 0;
+        width: 28px;
+        color: var(--muted);
+        font-size: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .thin-event {
+        position: absolute;
+        left: 50px;
+        right: 0;
+        display: grid;
+        grid-template-columns: 16px 1fr;
+        gap: 8px;
+        align-items: center;
+        min-height: 40px;
+        padding: 7px 8px;
+        border: 1px solid rgba(31, 36, 31, 0.07);
+        background: rgba(255, 255, 252, 0.4);
+        font-size: 11px;
+      }
+
+      .thin-event.active {
+        border-color: rgba(213, 88, 76, 0.3);
+        background: rgba(213, 88, 76, 0.07);
+      }
+
+      .thin-event i {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: rgba(8, 121, 109, 0.1);
+        box-shadow: inset 0 0 0 1.5px var(--jade);
+      }
+
+      .thin-event.active i {
+        background: rgba(213, 88, 76, 0.12);
+        box-shadow: inset 0 0 0 1.5px var(--peony);
+      }
+
+      .edit-pane {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        padding: 18px 18px 16px;
+      }
+
+      .edit-form {
+        display: grid;
+        align-content: start;
+        gap: 14px;
+      }
+
+      .form-section {
+        display: grid;
+        gap: 10px;
+      }
+
+      .section-label {
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .line-field {
+        display: grid;
+        grid-template-columns: 72px 1fr;
+        gap: 12px;
+        align-items: center;
+        min-height: 38px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .line-field label {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 740;
+      }
+
+      .line-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .line-value.muted {
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .mini-field {
+        min-height: 54px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .mini-field label {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 760;
+      }
+
+      .mini-field strong {
+        display: block;
+        margin-top: 7px;
+        font-size: 13px;
+      }
+
+      .swatches {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 34px;
+      }
+
+      .swatch {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 1px solid rgba(31, 36, 31, 0.12);
+      }
+
+      .swatch.jade {
+        background: var(--jade);
+      }
+
+      .swatch.peony {
+        background: var(--peony);
+      }
+
+      .swatch.iris {
+        background: var(--iris);
+      }
+
+      .swatch.gold {
+        background: var(--gold);
+      }
+
+      .swatch.active {
+        box-shadow: 0 0 0 5px rgba(213, 88, 76, 0.1);
+      }
+
+      .edit-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line-soft);
+      }
+
+      .quiet-action {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 760;
+      }
+
+      .pill-action {
+        min-width: 92px;
+        height: 36px;
+        border: 1px solid rgba(8, 121, 109, 0.26);
+        border-radius: 999px;
+        background: var(--jade);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .plan-composer {
+        width: 760px;
+        height: 500px;
+      }
+
+      .composer-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-columns: 280px 1fr;
+      }
+
+      .task-source {
+        padding: 18px;
+        border-right: 1px solid var(--line-soft);
+      }
+
+      .source-list {
+        display: grid;
+        gap: 10px;
+        margin-top: 16px;
+      }
+
+      .source-item {
+        display: grid;
+        grid-template-columns: 22px 1fr;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .source-item i {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(31, 36, 31, 0.14);
+      }
+
+      .source-item.active i {
+        border-color: var(--iris);
+        background: rgba(104, 98, 199, 0.12);
+      }
+
+      .source-item strong {
+        display: block;
+        font-size: 12px;
+      }
+
+      .source-item span {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .composer-card {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        padding: 18px 20px 16px;
+      }
+
+      .title-input {
+        padding: 4px 0 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 22px;
+        font-weight: 780;
+      }
+
+      .title-input span {
+        color: var(--muted);
+        font-weight: 560;
+      }
+
+      .composer-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 18px;
+        margin-top: 16px;
+      }
+
+      .option-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 34px;
+      }
+
+      .soft-pill {
+        padding: 7px 10px;
+        border: 1px solid rgba(31, 36, 31, 0.09);
+        border-radius: 999px;
+        background: rgba(255, 255, 252, 0.42);
+        color: #343932;
+        font-size: 11px;
+        font-weight: 760;
+      }
+
+      .soft-pill.active {
+        border-color: rgba(104, 98, 199, 0.22);
+        background: rgba(104, 98, 199, 0.1);
+        color: #4640a4;
+      }
+
+      .note-area {
+        grid-column: span 2;
+        min-height: 82px;
+        padding: 12px 0;
+        border-top: 1px solid var(--line-soft);
+        border-bottom: 1px solid var(--line-soft);
+        color: var(--ink-soft);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .drag-preview {
+        width: 820px;
+        height: 520px;
+      }
+
+      .drag-body {
+        position: relative;
+        z-index: 1;
+        height: calc(100% - 76px);
+        display: grid;
+        grid-template-columns: 1fr 278px;
+      }
+
+      .drop-timeline {
+        position: relative;
+        padding: 18px 28px 18px 86px;
+        border-right: 1px solid var(--line-soft);
+      }
+
+      .drop-timeline::before {
+        content: "";
+        position: absolute;
+        top: 28px;
+        bottom: 28px;
+        left: 72px;
+        width: 1px;
+        background: var(--line);
+      }
+
+      .drop-zone {
+        position: absolute;
+        left: 92px;
+        right: 34px;
+        top: 188px;
+        height: 76px;
+        border: 1px dashed rgba(104, 98, 199, 0.38);
+        background: rgba(104, 98, 199, 0.06);
+      }
+
+      .drop-zone::before {
+        content: "14:00 - 15:30";
+        position: absolute;
+        top: -22px;
+        left: 0;
+        color: var(--iris);
+        font-size: 11px;
+        font-weight: 780;
+      }
+
+      .drag-card {
+        position: absolute;
+        left: 118px;
+        right: 62px;
+        top: 206px;
+        display: grid;
+        grid-template-columns: 20px 1fr;
+        align-items: center;
+        gap: 10px;
+        height: 46px;
+        padding: 0 12px;
+        border: 1px solid rgba(104, 98, 199, 0.22);
+        background: rgba(255, 255, 252, 0.75);
+        box-shadow: 0 18px 46px rgba(39, 45, 40, 0.12);
+      }
+
+      .drag-card i {
+        width: 16px;
+        height: 16px;
+        background: rgba(104, 98, 199, 0.15);
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+      }
+
+      .drag-card strong {
+        font-size: 12px;
+      }
+
+      .confirm-pane {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        padding: 18px;
+      }
+
+      .convert-box {
+        padding: 14px;
+        border: 1px solid rgba(104, 98, 199, 0.16);
+        background: rgba(255, 255, 252, 0.42);
+      }
+
+      .convert-box h3 {
+        margin: 0 0 14px;
+        font-size: 16px;
+      }
+
+      .convert-step {
+        display: grid;
+        grid-template-columns: 20px 1fr;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line-soft);
+        font-size: 12px;
+      }
+
+      .convert-step i {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: rgba(8, 121, 109, 0.1);
+        box-shadow: inset 0 0 0 1.5px var(--jade);
+      }
+
+      .convert-step span {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      @media (max-width: 980px) {
+        body {
+          min-width: 0;
+        }
+
+        .page {
+          width: calc(100vw - 24px);
+          padding-top: 18px;
+        }
+
+        .board-head {
+          display: block;
+        }
+
+        .board-head p {
+          width: auto;
+        }
+
+        .tone-strip {
+          width: fit-content;
+          margin-top: 16px;
+          flex-wrap: wrap;
+          white-space: normal;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
+        }
+
+        .shot.wide {
+          grid-column: span 1;
+        }
+
+        .wide-panel {
+          width: min(760px, calc(100vw - 48px));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="board-head">
+        <div>
+          <div class="title-mark">
+            <span class="moon-sigil" aria-hidden="true"></span>
+            <h1>Codex日历助手 - 皓月白方向</h1>
+          </div>
+          <p>
+            新版把界面从“功能卡片堆叠”改成“月白玻璃浮层”：更薄、更安静，图标用月相、折线、异形状态点表达，减少矩形框对画面的占用。
+          </p>
+        </div>
+        <div class="tone-strip" aria-label="视觉基调">
+          <span class="tone moon"></span>皓月白
+          <span class="tone jade"></span>青玉
+          <span class="tone peony"></span>花信
+          <span class="tone gold"></span>金线
+        </div>
+      </header>
+
+      <section class="grid" aria-label="界面预览图">
+        <article class="shot wide">
+          <div class="shot-caption"><span class="caption-mark"></span>01 / 桌面隐形入口</div>
+          <div class="lunar-bg">
+            <span class="soft-arc one"></span>
+            <span class="soft-arc two"></span>
+            <div class="paper-window one"></div>
+            <div class="paper-window two"></div>
+            <div class="mini-month" aria-label="桌面迷你月历">
+              <div class="mini-month-head"><span>五月</span><span>22</span></div>
+              <div class="mini-grid">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                <span></span><span></span><span></span><span></span><span class="has">1</span><span>2</span><span>3</span>
+                <span>4</span><span class="has">5</span><span>6</span><span>7</span><span class="has">8</span><span>9</span><span>10</span>
+                <span>11</span><span>12</span><span class="has">13</span><span>14</span><span>15</span><span>16</span><span>17</span>
+                <span>18</span><span class="has">19</span><span>20</span><span>21</span><span class="today">22</span><span>23</span><span>24</span>
+                <span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>31</span>
+              </div>
+            </div>
+            <div class="launcher" aria-label="打开 Codex日历助手">
+              <span class="launcher-mark"></span>
+              <div class="launcher-main">
+                <strong>14:36 · 下一项 15:00</strong>
+                <span>王老师 RA 沟通 · 线上</span>
+              </div>
+              <span class="pulse-dot"></span>
+            </div>
+            <div class="ghost-dock" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-caption"><span class="caption-mark"></span>02 / 今日时间轴</div>
+          <div class="panel-wrap">
+            <section class="glass-panel mobile-panel" aria-label="今日时间轴界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">2026年5月22日 · 周五</div>
+                  <div class="panel-title">今天</div>
+                </div>
+                <div class="icon-row">
+                  <button class="icon back" aria-label="月度"></button>
+                  <button class="icon add" aria-label="新增"></button>
+                  <button class="icon next" aria-label="规划"></button>
+                </div>
+              </header>
+              <div class="timeline-body">
+                <div class="timeline">
+                  <div class="axis">
+                    <span style="top: 0%">08:00</span>
+                    <span style="top: 18%">10:00</span>
+                    <span style="top: 36%">12:00</span>
+                    <span style="top: 54%">14:00</span>
+                    <span style="top: 72%">16:00</span>
+                    <span style="top: 90%">18:00</span>
+                  </div>
+                  <div class="axis-line"></div>
+                  <span class="time-mark" style="top: 20px"></span>
+                  <span class="time-mark" style="top: 104px"></span>
+                  <span class="time-mark" style="top: 188px"></span>
+                  <span class="time-mark" style="top: 272px"></span>
+                  <span class="time-mark" style="top: 356px"></span>
+                  <span class="time-mark" style="top: 438px"></span>
+                  <span class="now-line" style="top: 302px"></span>
+                  <div class="event gold" style="top: 44px">
+                    <span class="event-symbol"></span>
+                    <div><strong>算法课 Quiz</strong><span>教学楼 A204 · 课程</span></div>
+                    <time>09:30</time>
+                  </div>
+                  <div class="event iris" style="top: 184px">
+                    <span class="event-symbol"></span>
+                    <div><strong>改 RA 简历版本</strong><span>时间块 · 深度工作</span></div>
+                    <time>13:00-14:30</time>
+                  </div>
+                  <div class="event peony" style="top: 276px">
+                    <span class="event-symbol"></span>
+                    <div><strong>王老师 RA 沟通</strong><span>线上 · 王老师 · RA沟通</span></div>
+                    <time>15:00</time>
+                  </div>
+                  <div class="event" style="top: 374px">
+                    <span class="event-symbol"></span>
+                    <div><strong>产品实习面试准备</strong><span>时间块 · 求职</span></div>
+                    <time>17:00-18:00</time>
+                  </div>
+                </div>
+                <div class="opportunity">
+                  <span class="op-icon"></span>
+                  <div><strong>某公司产品实习岗回复你了</strong><span>来自 Gmail 机会雷达 · 需要稍后确认</span></div>
+                  <button class="plain-icon" aria-label="查看"></button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-caption"><span class="caption-mark"></span>03 / 规划</div>
+          <div class="panel-wrap">
+            <section class="glass-panel mobile-panel" aria-label="每日规划界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">21:00 前默认</div>
+                  <div class="panel-title">规划</div>
+                </div>
+                <div class="icon-row">
+                  <button class="icon back" aria-label="返回"></button>
+                  <button class="icon add" aria-label="新增"></button>
+                </div>
+              </header>
+              <div class="plan-body">
+                <div class="tabs">
+                  <button class="tab active">规划</button>
+                  <button class="tab">复盘</button>
+                </div>
+                <div class="plan-main">
+                  <div class="focus">
+                    <label>今日重点</label>
+                    <strong>把 RA 沟通准备完整，不让日历被任务淹没。</strong>
+                  </div>
+                  <div class="task">
+                    <span class="task-mark"></span>
+                    <div><strong>整理王老师项目页面和论文</strong><span>可拖到 14:00 以后转为时间块</span></div>
+                    <span class="tag">RA</span>
+                  </div>
+                  <div class="task">
+                    <span class="task-mark"></span>
+                    <div><strong>更新产品实习简历 bullet</strong><span>优先级高 · 今天完成初稿</span></div>
+                    <span class="tag iris">求职</span>
+                  </div>
+                  <div class="task done">
+                    <span class="task-mark"></span>
+                    <div><strong>读完推荐系统课程笔记</strong><span>已完成 · 可同步到 Obsidian</span></div>
+                    <span class="tag jade">课程</span>
+                  </div>
+                  <div class="quick-add">
+                    <span class="quick-plus"></span>
+                    <span>添加一个不绑定时间的任务</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot wide month-shot">
+          <div class="shot-caption"><span class="caption-mark"></span>04 / 月度节奏</div>
+          <div class="panel-wrap">
+            <section class="glass-panel wide-panel" aria-label="月度事件时间轴界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">2026年5月</div>
+                  <div class="panel-title">月度节奏</div>
+                </div>
+                <div class="icon-row">
+                  <button class="icon back" aria-label="上月"></button>
+                  <button class="plain-icon" aria-label="回到今天">22</button>
+                  <button class="icon next" aria-label="下月"></button>
+                </div>
+              </header>
+              <div class="month-body">
+                <div class="month-grid">
+                  <div class="day muted"><div class="day-head">27</div></div>
+                  <div class="day muted"><div class="day-head">28</div></div>
+                  <div class="day muted"><div class="day-head">29</div></div>
+                  <div class="day muted"><div class="day-head">30</div></div>
+                  <div class="day"><div class="day-head">1</div><div class="density"><i style="height: 9px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">2</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">3</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">4</div><div class="density"><i style="height: 10px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">5</div><div class="density"><i style="height: 12px"></i><i style="height: 21px"></i></div><div class="day-note">你真厉害！</div></div>
+                  <div class="day"><div class="day-head">6</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">7</div><div class="density"><i style="height: 12px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">8</div><div class="density"><i style="height: 8px"></i><i style="height: 16px"></i><i style="height: 23px"></i></div><div class="day-note">你真厉害！</div></div>
+                  <div class="day"><div class="day-head">9</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">10</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">11</div><div class="density"><i style="height: 9px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">12</div><div class="density"><i style="height: 13px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">13</div><div class="density"><i style="height: 14px"></i><i style="height: 22px"></i></div><div class="day-note">你真厉害！</div></div>
+                  <div class="day"><div class="day-head">14</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">15</div><div class="density"><i style="height: 9px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">16</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">17</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">18</div><div class="density"><i style="height: 8px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">19</div><div class="density"><i style="height: 9px"></i><i style="height: 19px"></i><i style="height: 23px"></i></div><div class="day-note">TMD终于结束了</div></div>
+                  <div class="day"><div class="day-head">20</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">21</div><div class="density"><i style="height: 16px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day selected"><div class="day-head">22<span>今</span></div><div class="density"><i style="height: 14px"></i><i style="height: 20px"></i><i style="height: 18px"></i></div><div class="day-note">你真厉害！</div></div>
+                  <div class="day"><div class="day-head">23</div><div class="density"><i style="height: 9px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">24</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">25</div><div class="density"><i style="height: 13px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">26</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">27</div><div class="density"><i style="height: 8px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">28</div><div class="density"><i style="height: 10px"></i><i style="height: 17px"></i></div><div class="day-note">你真厉害！</div></div>
+                  <div class="day"><div class="day-head">29</div><div class="density"><i style="height: 20px"></i></div><div class="day-note">今天也非常棒哦</div></div>
+                  <div class="day"><div class="day-head">30</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                  <div class="day"><div class="day-head">31</div><div class="density"></div><div class="day-note">享受！！！！！</div></div>
+                </div>
+                <aside class="month-side">
+                  <div class="side-title">
+                    <strong>5月22日</strong>
+                    <span>4 个事件 / 时间块 · 1 个机会提醒</span>
+                  </div>
+                  <div class="mini-list">
+                    <div class="mini-row"><time>09:30</time><span>算法课 Quiz</span></div>
+                    <div class="mini-row"><time>13:00</time><span>改 RA 简历版本</span></div>
+                    <div class="mini-row"><time>15:00</time><span>王老师 RA 沟通</span></div>
+                    <div class="mini-row"><time>17:00</time><span>面试准备</span></div>
+                  </div>
+                  <div class="side-meter"><span>今日文案</span><strong>你真厉害！</strong></div>
+                </aside>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-caption"><span class="caption-mark"></span>05 / 复盘</div>
+          <div class="panel-wrap">
+            <section class="glass-panel mobile-panel" aria-label="每日复盘界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">21:00 后默认</div>
+                  <div class="panel-title">复盘</div>
+                </div>
+                <div class="icon-row">
+                  <button class="icon back" aria-label="返回"></button>
+                  <button class="icon sync" aria-label="同步"></button>
+                </div>
+              </header>
+              <div class="plan-body">
+                <div class="tabs">
+                  <button class="tab">规划</button>
+                  <button class="tab active">复盘</button>
+                </div>
+                <div class="review-main">
+                  <div class="note"><label>完成了什么</label><p>RA 沟通材料准备完整，Quiz 也没有拖到晚上。</p></div>
+                  <div class="note"><label>哪里卡住</label><p>简历 bullet 还是偏长，明天需要压缩到更像产品经历。</p></div>
+                  <div class="note"><label>明天第一件事</label><p>先处理产品实习岗回复，再同步 Obsidian Daily Note。</p></div>
+                  <div class="sync-row">
+                    <span class="op-icon"></span>
+                    <div><strong>准备同步到 Obsidian</strong><span>每日规划、复盘、事件摘要</span></div>
+                    <button class="plain-icon" aria-label="同步"></button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot wide">
+          <div class="shot-caption"><span class="caption-mark"></span>06 / AI 候选确认</div>
+          <div class="panel-wrap">
+            <section class="glass-panel wide-panel" aria-label="AI候选事件确认界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">用户粘贴聊天 / 邮件后</div>
+                  <div class="panel-title">候选变更</div>
+                </div>
+                <button class="icon close" aria-label="关闭"></button>
+              </header>
+              <div class="ai-body">
+                <div class="source">
+                  <div class="source-meta"><span>来自 Gmail 线程</span><span>14:12</span></div>
+                  <div class="message">王同学你好，周五下午三点可以线上聊一下研究助理的事情。如果方便的话，我们用腾讯会议，主要讨论你之前做过的推荐系统项目。</div>
+                  <div class="message">另外请提前准备一页你最近的项目总结，不需要太正式。</div>
+                </div>
+                <aside class="candidate">
+                  <div class="candidate-box">
+                    <h3>检测到新事件</h3>
+                    <div class="field-list">
+                      <div class="field"><span>时间</span><strong>周五 15:00</strong></div>
+                      <div class="field"><span>地点</span><strong>线上 · 腾讯会议</strong></div>
+                      <div class="field"><span>人物</span><strong>王老师</strong></div>
+                      <div class="field"><span>标签</span><strong>RA沟通</strong></div>
+                      <div class="field"><span>备注</span><strong>准备一页项目总结</strong></div>
+                    </div>
+                    <div class="candidate-actions">
+                      <button class="action confirm">确认添加</button>
+                      <button class="action">手动修改</button>
+                      <button class="action ignore">忽略</button>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot wide">
+          <div class="shot-caption"><span class="caption-mark"></span>07 / 双击事件后的编辑</div>
+          <div class="panel-wrap">
+            <section class="glass-panel detail-panel" aria-label="编辑事件界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">从今日时间轴双击进入</div>
+                  <div class="panel-title">编辑事件</div>
+                </div>
+                <button class="icon close" aria-label="关闭"></button>
+              </header>
+              <div class="detail-body">
+                <aside class="context-pane">
+                  <div class="context-day">2026年5月22日 · 周五</div>
+                  <div class="context-title">今天的时间线</div>
+                  <div class="thin-timeline" aria-label="当前日时间线预览">
+                    <span class="thin-time" style="top: 8px">09:30</span>
+                    <span class="thin-time" style="top: 132px">13:00</span>
+                    <span class="thin-time" style="top: 214px">15:00</span>
+                    <span class="thin-time" style="top: 294px">17:00</span>
+                    <div class="thin-event" style="top: 18px"><i></i><strong>算法课 Quiz</strong></div>
+                    <div class="thin-event" style="top: 136px"><i></i><strong>改 RA 简历版本</strong></div>
+                    <div class="thin-event active" style="top: 214px"><i></i><strong>王老师 RA 沟通</strong></div>
+                    <div class="thin-event" style="top: 292px"><i></i><strong>面试准备</strong></div>
+                  </div>
+                </aside>
+                <div class="edit-pane">
+                  <div class="edit-form">
+                    <div class="form-section">
+                      <div class="section-label">核心信息</div>
+                      <div class="line-field"><label>标题</label><div class="line-value">王老师 RA 沟通</div></div>
+                      <div class="two-col">
+                        <div class="mini-field"><label>日期</label><strong>2026年5月22日</strong></div>
+                        <div class="mini-field"><label>时间</label><strong>15:00 - 15:45</strong></div>
+                      </div>
+                      <div class="line-field"><label>地点</label><div class="line-value">线上 · 腾讯会议</div></div>
+                      <div class="line-field"><label>人物</label><div class="line-value">王老师</div></div>
+                    </div>
+                    <div class="form-section">
+                      <div class="section-label">标签与提醒</div>
+                      <div class="line-field"><label>标签</label><div class="line-value">RA沟通</div></div>
+                      <div class="line-field">
+                        <label>颜色</label>
+                        <div class="swatches">
+                          <span class="swatch jade"></span>
+                          <span class="swatch peony active"></span>
+                          <span class="swatch iris"></span>
+                          <span class="swatch gold"></span>
+                        </div>
+                      </div>
+                      <div class="line-field"><label>提醒</label><div class="line-value">提前 20 分钟 · 小入口轻提示</div></div>
+                      <div class="line-field"><label>备注</label><div class="line-value muted">准备一页项目总结，不需要太正式</div></div>
+                    </div>
+                  </div>
+                  <div class="edit-actions">
+                    <button class="quiet-action">删除事件</button>
+                    <div>
+                      <button class="quiet-action">取消</button>
+                      <button class="pill-action">保存修改</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot wide">
+          <div class="shot-caption"><span class="caption-mark"></span>08 / 添加规划任务</div>
+          <div class="panel-wrap">
+            <section class="glass-panel plan-composer" aria-label="添加规划任务界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">点击规划页的新增入口</div>
+                  <div class="panel-title">添加规划</div>
+                </div>
+                <button class="icon close" aria-label="关闭"></button>
+              </header>
+              <div class="composer-body">
+                <aside class="task-source">
+                  <div class="context-day">今天还没绑定时间的事</div>
+                  <div class="context-title">规划池</div>
+                  <div class="source-list">
+                    <div class="source-item active"><i></i><div><strong>更新产品实习简历 bullet</strong><span>求职 · 高优先级</span></div></div>
+                    <div class="source-item"><i></i><div><strong>整理王老师论文链接</strong><span>RA · 可转时间块</span></div></div>
+                    <div class="source-item"><i></i><div><strong>回顾推荐系统笔记</strong><span>课程 · 已完成</span></div></div>
+                  </div>
+                </aside>
+                <div class="composer-card">
+                  <div>
+                    <div class="title-input">更新产品实习简历 <span>bullet</span></div>
+                    <div class="composer-grid">
+                      <div class="mini-field"><label>任务类型</label><div class="option-row"><span class="soft-pill active">普通任务</span><span class="soft-pill">可约时间</span></div></div>
+                      <div class="mini-field"><label>优先级</label><div class="option-row"><span class="soft-pill active">高</span><span class="soft-pill">中</span><span class="soft-pill">低</span></div></div>
+                      <div class="mini-field"><label>标签</label><div class="option-row"><span class="soft-pill active">求职</span><span class="soft-pill">产品</span><span class="soft-pill">简历</span></div></div>
+                      <div class="mini-field"><label>预计耗时</label><div class="option-row"><span class="soft-pill">30 分钟</span><span class="soft-pill active">90 分钟</span></div></div>
+                      <div class="note-area">先把 STAR 改成更像产品工作，再检查每条 bullet 是否有清晰指标。暂时不放进时间轴，下午如果有空再拖进去。</div>
+                    </div>
+                  </div>
+                  <div class="edit-actions">
+                    <button class="quiet-action">存为草稿</button>
+                    <div>
+                      <button class="quiet-action">取消</button>
+                      <button class="pill-action">加入规划</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <article class="shot wide">
+          <div class="shot-caption"><span class="caption-mark"></span>09 / 任务拖入时间轴</div>
+          <div class="panel-wrap">
+            <section class="glass-panel drag-preview" aria-label="任务转时间块界面稿">
+              <header class="panel-head">
+                <div>
+                  <div class="kicker">把规划任务拖到具体时段</div>
+                  <div class="panel-title">转为时间块</div>
+                </div>
+                <button class="icon close" aria-label="关闭"></button>
+              </header>
+              <div class="drag-body">
+                <div class="drop-timeline">
+                  <div class="axis">
+                    <span style="top: 16px">12:00</span>
+                    <span style="top: 124px">14:00</span>
+                    <span style="top: 232px">16:00</span>
+                    <span style="top: 340px">18:00</span>
+                  </div>
+                  <div class="drop-zone"></div>
+                  <div class="drag-card"><i></i><strong>更新产品实习简历 bullet</strong></div>
+                  <div class="event peony" style="top: 90px; left: 92px; right: 34px">
+                    <span class="event-symbol"></span>
+                    <div><strong>王老师 RA 沟通</strong><span>15:00 已占用 · 自动避让</span></div>
+                    <time>15:00</time>
+                  </div>
+                </div>
+                <aside class="confirm-pane">
+                  <div class="convert-box">
+                    <h3>确认生成时间块</h3>
+                    <div class="convert-step"><i></i><div><strong>任务保留在规划页</strong><span>状态变为“已安排”</span></div></div>
+                    <div class="convert-step"><i></i><div><strong>时间轴新增时间块</strong><span>14:00 - 15:30 · 求职</span></div></div>
+                    <div class="convert-step"><i></i><div><strong>避免覆盖事件</strong><span>15:00 的 RA 沟通会提示冲突</span></div></div>
+                  </div>
+                  <div class="edit-actions">
+                    <button class="quiet-action">取消拖入</button>
+                    <button class="pill-action">确认安排</button>
+                  </div>
+                </aside>
+              </div>
+            </section>
+          </div>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

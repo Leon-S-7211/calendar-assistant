@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Codex日历助手</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="desktop" aria-label="Codex日历助手桌面层">
+      <button class="launcher" id="launcher" type="button" aria-expanded="false" aria-controls="calendar-panel">
+        <span class="launcher-mark" aria-hidden="true"></span>
+        <span class="launcher-copy">
+          <strong id="launcherTime">--:--</strong>
+          <span id="launcherNext">今天没有更多事件</span>
+        </span>
+        <span class="launcher-alert" id="launcherAlert" aria-hidden="true"></span>
+      </button>
+
+      <section class="calendar-shell" id="calendar-panel" aria-label="悬浮日历面板">
+        <header class="panel-head">
+          <div>
+            <div class="kicker" id="panelKicker">今天</div>
+            <h1 id="panelTitle">今日时间轴</h1>
+          </div>
+          <nav class="icon-row" aria-label="日历视图">
+            <span class="view-nav" id="viewNav"></span>
+            <button class="icon-button icon-add" id="quickAddButton" type="button" aria-label="新增事件" title="新增事件"></button>
+            <button class="icon-button icon-close" id="closePanelButton" type="button" aria-label="关闭界面" title="关闭界面"></button>
+          </nav>
+        </header>
+
+        <div class="view-stack">
+          <section class="view active" id="todayView" data-view="today" aria-label="今日时间轴">
+            <div class="timeline-layout">
+              <aside class="time-axis" id="timeAxis" aria-hidden="true"></aside>
+              <div class="timeline-canvas" id="timelineCanvas"></div>
+            </div>
+            <section class="opportunity-strip" id="opportunityStrip" aria-label="底部特别提示"></section>
+          </section>
+
+          <section class="view" id="monthView" data-view="month" aria-label="月度事件时间轴">
+            <div class="month-layout">
+              <div>
+                <div class="month-weekdays" aria-hidden="true">
+                  <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                </div>
+                <div class="month-grid" id="monthGrid"></div>
+              </div>
+              <aside class="month-side" id="monthSide" aria-label="选中日期摘要"></aside>
+            </div>
+          </section>
+
+          <section class="view" id="planView" data-view="plan" aria-label="每日规划与复盘">
+            <div class="tabs" role="tablist" aria-label="规划复盘切换">
+              <button class="tab" id="planTabButton" type="button" role="tab" aria-controls="planPane">规划</button>
+              <button class="tab" id="reviewTabButton" type="button" role="tab" aria-controls="reviewPane">复盘</button>
+            </div>
+            <div class="plan-review-grid">
+              <section class="tab-pane" id="planPane" role="tabpanel" aria-label="今日规划">
+                <div class="focus-panel">
+                  <span class="section-label">今日重点</span>
+                  <input id="focusInput" type="text" aria-label="今日重点" />
+                </div>
+                <div class="task-tools">
+                  <input id="taskInput" type="text" placeholder="添加任务" aria-label="添加任务标题" />
+                  <button class="round-command" id="addTaskButton" type="button" aria-label="加入规划" title="加入规划"></button>
+                </div>
+                <section class="common-task-panel" aria-label="常用任务">
+                  <div class="common-task-head">
+                    <strong>常用任务</strong>
+                    <em>只保存内容，不绑定时间</em>
+                  </div>
+                  <div class="common-task-tools">
+                    <input id="commonTaskTitle" type="text" placeholder="任务名称" aria-label="常用任务名称" />
+                    <input id="commonTaskTag" type="text" placeholder="标签" aria-label="常用任务标签" />
+                    <input id="commonTaskMinutes" type="number" min="15" step="15" placeholder="分钟" aria-label="常用任务预计分钟" />
+                    <button class="round-command" id="addCommonTaskButton" type="button" aria-label="保存常用任务" title="保存常用任务"></button>
+                  </div>
+                  <div class="common-task-list" id="commonTaskList"></div>
+                </section>
+                <div class="task-list" id="taskList"></div>
+              </section>
+
+              <section class="tab-pane" id="reviewPane" role="tabpanel" aria-label="每日复盘">
+                <label class="note-field">
+                  <span>完成了什么</span>
+                  <textarea id="doneReview" rows="4"></textarea>
+                </label>
+                <label class="note-field">
+                  <span>哪里卡住</span>
+                  <textarea id="stuckReview" rows="4"></textarea>
+                </label>
+                <label class="note-field">
+                  <span>明天第一件事</span>
+                  <textarea id="tomorrowReview" rows="3"></textarea>
+                </label>
+                <button class="sync-row" id="syncButton" type="button">
+                  <span class="sync-icon" aria-hidden="true"></span>
+                  <span><strong>同步到 Obsidian</strong><em>写入选中日期 Daily Note</em></span>
+                </button>
+              </section>
+            </div>
+          </section>
+
+          <section class="view" id="candidateView" data-view="candidates" aria-label="AI 候选确认">
+            <div class="candidate-layout">
+              <section class="candidate-input-panel">
+                <label class="note-field candidate-source-field">
+                  <span>粘贴飞书、企微、微信、聊天或邮件内容</span>
+                  <textarea id="candidateInput" rows="5" placeholder="例如：飞书转发：王老师 RA 沟通改到明天下午3点，地点腾讯会议"></textarea>
+                </label>
+                <div class="candidate-tools">
+                  <div class="source-picker">
+                    <select id="candidateSource" aria-label="候选来源">
+                      <option value="飞书转发">飞书转发</option>
+                      <option value="企微转发">企微转发</option>
+                      <option value="微信转发">微信转发</option>
+                      <option value="聊天">聊天</option>
+                      <option value="邮件">邮件</option>
+                      <option value="手动文本">手动文本</option>
+                    </select>
+                    <div class="source-presets" aria-label="外部来源快捷选择">
+                      <button type="button" data-source-value="飞书转发">飞书</button>
+                      <button type="button" data-source-value="企微转发">企微</button>
+                      <button type="button" data-source-value="微信转发">微信</button>
+                    </div>
+                  </div>
+                  <button class="data-action candidate-extract" id="extractCandidatesButton" type="button">
+                    <span class="data-icon candidate" aria-hidden="true"></span>
+                    <span><strong>识别候选</strong><em>只生成建议，确认后才写入</em></span>
+                  </button>
+                </div>
+                <div class="candidate-batch-tools">
+                  <button id="confirmSafeCandidatesButton" type="button">确认无冲突候选</button>
+                  <button id="clearCandidatesButton" type="button">清空候选</button>
+                </div>
+              </section>
+              <section class="candidate-list" id="candidateList" aria-label="候选事件列表"></section>
+            </div>
+          </section>
+
+          <section class="view" id="dataView" data-view="data" aria-label="数据与设置">
+            <div class="data-layout">
+              <section class="data-card">
+                <div class="data-card-head">
+                  <span class="section-label">本地数据</span>
+                  <strong id="storageMode">浏览器预览</strong>
+                </div>
+                <div class="storage-path" id="storagePath">localStorage</div>
+                <div class="data-stats" id="dataStats"></div>
+              </section>
+
+              <section class="data-actions" aria-label="数据操作">
+                <button class="data-action" id="exportDataButton" type="button">
+                  <span class="data-icon export" aria-hidden="true"></span>
+                  <span><strong>导出备份</strong><em>保存当前事件、任务、时间块和复盘</em></span>
+                </button>
+                <button class="data-action danger" id="resetDataButton" type="button">
+                  <span class="data-icon reset" aria-hidden="true"></span>
+                  <span><strong>重置演示数据</strong><em>二次确认后恢复到种子数据</em></span>
+                </button>
+                <button class="data-action danger" id="quitAppButton" type="button">
+                  <span class="data-icon quit" aria-hidden="true"></span>
+                  <span><strong>退出助手</strong><em>仅桌面模式可用，浏览器预览会收起界面</em></span>
+                </button>
+              </section>
+
+              <section class="data-card notification-card">
+                <div class="data-card-head">
+                  <span class="section-label">提醒</span>
+                  <strong id="notificationStatus">正常提醒</strong>
+                </div>
+                <label class="toggle-row">
+                  <input id="doNotDisturbToggle" type="checkbox" />
+                  <span></span>
+                  <strong>勿扰模式</strong>
+                  <em>记录机会提醒，但小入口不闪烁</em>
+                </label>
+              </section>
+
+              <section class="data-card system-card">
+                <div class="data-card-head">
+                  <span class="section-label">系统</span>
+                  <strong id="systemStatus">手动启动</strong>
+                </div>
+                <label class="toggle-row" id="launchAtLoginRow">
+                  <input id="launchAtLoginToggle" type="checkbox" />
+                  <span></span>
+                  <strong>开机自启动</strong>
+                  <em>登录 Windows 后自动启动桌面助手</em>
+                </label>
+              </section>
+
+              <section class="data-card obsidian-card">
+                <div class="data-card-head">
+                  <span class="section-label">Obsidian</span>
+                  <strong id="obsidianStatus">未配置</strong>
+                </div>
+                <div class="storage-path" id="obsidianPath">未选择 Vault</div>
+                <label class="line-field compact-field">
+                  <span>Daily Notes 目录</span>
+                  <input id="obsidianDailyDir" type="text" placeholder="Daily Notes" />
+                </label>
+                <div class="mini-action-grid">
+                  <button class="data-action" id="chooseObsidianButton" type="button">
+                    <span class="data-icon vault" aria-hidden="true"></span>
+                    <span><strong>选择 Vault</strong><em>桌面模式保存路径</em></span>
+                  </button>
+                  <button class="data-action" id="syncCurrentButton" type="button">
+                    <span class="data-icon sync" aria-hidden="true"></span>
+                    <span><strong>同步选中日期</strong><em>写入 Daily Note</em></span>
+                  </button>
+                  <button class="data-action" id="openObsidianDayButton" type="button">
+                    <span class="data-icon vault" aria-hidden="true"></span>
+                    <span><strong>打开今日笔记</strong><em>核对 Obsidian 文件</em></span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="data-card ai-card">
+                <div class="data-card-head">
+                  <span class="section-label">AI 候选</span>
+                  <strong id="aiStatus">本地规则</strong>
+                </div>
+                <label class="line-field compact-field">
+                  <span>OpenRouter API Key</span>
+                  <input id="openRouterKey" type="password" placeholder="sk-or-..." autocomplete="off" />
+                </label>
+                <label class="line-field compact-field">
+                  <span>默认模型</span>
+                  <input id="openRouterModel" type="text" />
+                </label>
+                <button class="data-action" id="saveAiSettingsButton" type="button">
+                  <span class="data-icon ai" aria-hidden="true"></span>
+                  <span><strong>保存 AI 设置</strong><em>桌面模式优先用 OpenRouter 识别候选</em></span>
+                </button>
+              </section>
+
+              <section class="data-card gmail-card">
+                <div class="data-card-head">
+                  <span class="section-label">Gmail 机会雷达</span>
+                  <strong id="gmailStatus">未配置</strong>
+                </div>
+                <label class="line-field compact-field">
+                  <span>OAuth Client ID</span>
+                  <input id="gmailClientId" type="text" placeholder="Google Cloud OAuth Client ID" autocomplete="off" />
+                </label>
+                <label class="line-field compact-field">
+                  <span>OAuth Client Secret</span>
+                  <input id="gmailClientSecret" type="password" placeholder="Google Cloud OAuth Client Secret" autocomplete="off" />
+                </label>
+                <label class="line-field compact-field">
+                  <span>搜索规则</span>
+                  <input id="gmailQuery" type="text" />
+                </label>
+                <div class="storage-path" id="gmailLastSync">尚未同步</div>
+                <div class="mini-action-grid">
+                  <button class="data-action" id="saveGmailSettingsButton" type="button">
+                    <span class="data-icon gmail" aria-hidden="true"></span>
+                    <span><strong>保存 Gmail 设置</strong><em>Client Secret 只保存在本机</em></span>
+                  </button>
+                  <button class="data-action" id="authorizeGmailButton" type="button">
+                    <span class="data-icon gmail" aria-hidden="true"></span>
+                    <span><strong>授权 Gmail</strong><em>打开 Google 授权页</em></span>
+                  </button>
+                  <button class="data-action" id="syncGmailButton" type="button">
+                    <span class="data-icon gmail" aria-hidden="true"></span>
+                    <span><strong>同步 Gmail</strong><em>读取重点回复并生成提醒</em></span>
+                  </button>
+                  <button class="data-action danger" id="disconnectGmailButton" type="button">
+                    <span class="data-icon reset" aria-hidden="true"></span>
+                    <span><strong>断开 Gmail</strong><em>清除本机 refresh token</em></span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="editor-dialog" id="editorDialog">
+      <form method="dialog" class="editor-form" id="editorForm">
+        <header class="editor-head">
+          <div>
+            <div class="kicker" id="editorKicker">编辑</div>
+            <h2 id="editorTitle">编辑事件</h2>
+          </div>
+          <button class="icon-button icon-close" id="closeEditorButton" type="button" aria-label="关闭" title="关闭"></button>
+        </header>
+
+        <div class="editor-body">
+          <label class="line-field">
+            <span>标题</span>
+            <input id="itemTitle" name="title" type="text" required />
+          </label>
+          <div class="field-grid">
+            <label class="line-field">
+              <span>类型</span>
+              <select id="itemType" name="type">
+                <option value="event">事件</option>
+                <option value="timeBlock">时间块</option>
+              </select>
+            </label>
+            <label class="line-field">
+              <span>日期</span>
+              <input id="itemDate" name="date" type="date" required />
+            </label>
+            <label class="line-field">
+              <span>开始</span>
+              <input id="itemStart" name="start" type="time" required />
+            </label>
+            <label class="line-field">
+              <span>结束</span>
+              <input id="itemEnd" name="end" type="time" required />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="line-field">
+              <span>地点</span>
+              <input id="itemLocation" name="location" type="text" />
+            </label>
+            <label class="line-field">
+              <span>人物</span>
+              <input id="itemPeople" name="people" type="text" />
+            </label>
+            <label class="line-field">
+              <span>标签</span>
+              <input id="itemTag" name="tag" type="text" />
+            </label>
+            <label class="line-field">
+              <span>锁定</span>
+              <select id="itemLock" name="lockLevel">
+                <option value="soft">普通</option>
+                <option value="locked">锁定</option>
+              </select>
+            </label>
+          </div>
+          <label class="line-field">
+            <span>备注</span>
+            <textarea id="itemNotes" name="notes" rows="3"></textarea>
+          </label>
+
+          <section class="conflict-panel" id="conflictPanel" aria-live="polite"></section>
+          <label class="force-row" id="forceRow">
+            <input id="forceConflict" type="checkbox" />
+            <span>我已看到冲突，仍然保留这个时间安排</span>
+          </label>
+        </div>
+
+        <footer class="editor-actions">
+          <button class="danger-text" id="deleteItemButton" type="button">删除</button>
+          <span></span>
+          <button class="quiet-text" id="cancelEditorButton" type="button">取消</button>
+          <button class="primary-action" id="saveItemButton" type="submit">保存</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./seed.js"></script>
+    <script src="./rules.js"></script>
+    <script src="./obsidian.js"></script>
+    <script src="./candidates.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
