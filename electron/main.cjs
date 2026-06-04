@@ -26,10 +26,14 @@ const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GMAIL_API_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 const GMAIL_AUTH_TIMEOUT_MS = 2 * 60 * 1000;
+const AIHOT_API_BASE = "https://aihot.virxact.com/api/public/items";
+const AIHOT_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 aihot-skill/0.2.0 codex-calendar-assistant/0.1.0";
+const AIHOT_CATEGORIES = new Set(["ai-models", "ai-products", "industry", "paper", "tip"]);
 const WINDOW_MARGIN = 22;
 const WINDOW_MODES = {
   collapsed: { width: 18, height: 104 },
-  expanded: { width: 460, height: 680 }
+  expanded: { width: 1240, height: 860 }
 };
 let mainWindow = null;
 let tray = null;
@@ -826,6 +830,65 @@ async function writeWindowState(bounds) {
   );
 }
 
+function normalizeAihotPayload(input) {
+  const payload = input || {};
+  const mode = payload.mode === "all" ? "all" : "selected";
+  const take = Math.min(100, Math.max(1, Number(payload.take) || 50));
+  const category = String(payload.category || "").trim();
+  const q = String(payload.q || "").trim().slice(0, 200);
+  const hours = Math.min(24 * 7, Math.max(1, Number(payload.hours) || 24 * 7));
+  return {
+    mode,
+    take,
+    category: AIHOT_CATEGORIES.has(category) ? category : "",
+    q: q.length >= 2 ? q : "",
+    since: new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
+  };
+}
+
+async function fetchAihotItems(payload) {
+  const normalized = normalizeAihotPayload(payload);
+  const url = new URL(AIHOT_API_BASE);
+  url.searchParams.set("mode", normalized.mode);
+  url.searchParams.set("take", String(normalized.take));
+  url.searchParams.set("since", normalized.since);
+  if (normalized.category) url.searchParams.set("category", normalized.category);
+  if (normalized.q) url.searchParams.set("q", normalized.q);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": AIHOT_USER_AGENT,
+        Accept: "application/json"
+      },
+      signal: controller.signal
+    });
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (error) {
+      throw new Error("AI HOT 返回内容不是有效 JSON。");
+    }
+    if (!response.ok) {
+      throw new Error((data && data.error) || `AI HOT 请求失败：${response.status}`);
+    }
+    return {
+      fetchedAt: new Date().toISOString(),
+      mode: normalized.mode,
+      category: normalized.category,
+      q: normalized.q,
+      since: normalized.since,
+      count: Number(data && data.count) || 0,
+      items: Array.isArray(data && data.items) ? data.items : []
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function registerIpc() {
   ipcMain.handle("calendar-store:load", readStateFile);
   ipcMain.handle("calendar-store:save", async (_event, state) => writeStateFile(state));
@@ -839,6 +902,13 @@ function registerIpc() {
   ipcMain.handle("calendar-system:get-launch-at-login", async () => getLaunchAtLoginState(false));
   ipcMain.handle("calendar-system:set-launch-at-login", async (_event, enabled) => setLaunchAtLogin(enabled));
   ipcMain.handle("ai:extract-candidates", async (_event, payload) => extractCandidatesWithOpenRouter(payload));
+  ipcMain.handle("aihot:items", async (_event, payload) => fetchAihotItems(payload));
+  ipcMain.handle("shell:open-external", async (_event, url) => {
+    const target = String(url || "");
+    if (!/^https?:\/\//i.test(target)) return { ok: false };
+    await shell.openExternal(target);
+    return { ok: true };
+  });
   ipcMain.handle("gmail:start-auth", startGmailAuth);
   ipcMain.handle("gmail:sync-opportunities", async (_event, payload) => syncGmailOpportunities(payload));
   ipcMain.handle("obsidian:choose-vault", async (event) => {
