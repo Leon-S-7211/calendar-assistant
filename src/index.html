@@ -32,9 +32,82 @@
 
         <div class="view-stack">
           <section class="view active" id="todayView" data-view="today" aria-label="今日时间轴">
-            <div class="timeline-layout">
-              <aside class="time-axis" id="timeAxis" aria-hidden="true"></aside>
-              <div class="timeline-canvas" id="timelineCanvas"></div>
+            <div class="dashboard-layout">
+              <section class="dashboard-board">
+                <header class="dashboard-datebar">
+                  <div class="dashboard-month-title" id="dashboardMonthTitle">2026年5月</div>
+                  <div class="dashboard-date-controls" aria-label="日期切换">
+                    <button class="date-step" id="prevDayButton" type="button" aria-label="前一天">‹</button>
+                    <button class="date-today" id="jumpTodayButton" type="button">今天</button>
+                    <button class="date-step" id="nextDayButton" type="button" aria-label="后一天">›</button>
+                  </div>
+                  <div class="dashboard-week-strip" id="dashboardWeekStrip" aria-label="本周日期"></div>
+                </header>
+
+                <div class="dashboard-main-grid">
+                  <aside class="dashboard-card longtask-spotlight" aria-label="长线项目拆解">
+                    <div class="spotlight-head">
+                      <strong>长线项目拆解</strong>
+                      <button class="ghost-action" type="button" data-dashboard-view="longtasks">管理</button>
+                    </div>
+                    <div class="spotlight-body" id="dashboardLongTasks"></div>
+                    <button class="new-longtask-action" type="button" data-dashboard-view="longtasks">+ 新增长线任务</button>
+                  </aside>
+
+                  <section class="today-card dashboard-card dashboard-center-tasks">
+                    <div class="today-card-head">
+                      <strong>今天</strong>
+                      <span id="dashboardTodayDate">5月5日</span>
+                      <button class="ghost-dot" type="button" data-dashboard-view="plan" aria-label="更多">•••</button>
+                    </div>
+                    <div class="dashboard-task-list" id="dashboardTodayTasks"></div>
+                  </section>
+
+                  <section class="dashboard-card day-timeline-card is-hidden-legacy" aria-label="选中日期时间轴">
+                    <div class="day-card-head">
+                      <strong id="dashboardSelectedTitle">今天</strong>
+                      <span>拖动未开始事项可调整时间</span>
+                    </div>
+                    <div class="timeline-layout">
+                      <aside class="time-axis" id="timeAxis" aria-hidden="true"></aside>
+                      <div class="timeline-canvas" id="timelineCanvas"></div>
+                    </div>
+                  </section>
+                </div>
+              </section>
+
+              <aside class="dashboard-rail" aria-label="桌面助手侧栏">
+                <section class="assistant-card dashboard-card">
+                  <div class="assistant-avatar" aria-hidden="true">
+                    <span></span>
+                  </div>
+                  <strong>桌面助手</strong>
+                  <em>Hi，我是你的桌面助手，有什么可以帮你的吗？</em>
+                  <div class="assistant-actions" id="dashboardAssistantActions">
+                    <button type="button" data-dashboard-view="plan">帮我规划今天的工作</button>
+                    <button type="button" data-dashboard-view="longtasks">总结项目进展</button>
+                    <button type="button" data-dashboard-view="aihot">联网检索 AI 热点</button>
+                    <button type="button" data-dashboard-view="candidates">生成一份会议纪要</button>
+                  </div>
+                  <button class="assistant-input" type="button" data-dashboard-view="candidates">
+                    <span>发消息给桌面助手...</span>
+                    <i aria-hidden="true">↗</i>
+                  </button>
+                </section>
+              </aside>
+
+              <section class="project-timeline-card dashboard-card" aria-label="项目时间轴">
+                <div class="project-timeline-head">
+                  <strong>项目时间轴</strong>
+                  <span id="projectTimelineMonth">5月</span>
+                  <div class="timeline-mode-switch" role="group" aria-label="时间轴切换">
+                    <button type="button" data-timeline-mode="project" class="active">项目</button>
+                    <button type="button" data-timeline-mode="day">今日</button>
+                  </div>
+                  <button class="ghost-dot" type="button" data-dashboard-view="longtasks" aria-label="更多">•••</button>
+                </div>
+                <div class="project-timeline" id="projectTimeline"></div>
+              </section>
             </div>
             <section class="opportunity-strip" id="opportunityStrip" aria-label="底部特别提示"></section>
           </section>
@@ -51,6 +124,53 @@
             </div>
           </section>
 
+          <section class="view" id="aiHotView" data-view="aihot" aria-label="AI HOT 资讯">
+            <div class="aihot-layout">
+              <section class="aihot-brief" aria-label="AI HOT 今日摘要">
+                <div class="aihot-orbit" aria-hidden="true"><span></span></div>
+                <div>
+                  <strong id="aiHotBriefTitle">AI 情报面板</strong>
+                  <em id="aiHotBriefMeta">打开后自动刷新精选热点</em>
+                </div>
+              </section>
+              <section class="aihot-toolbar" aria-label="AI HOT 筛选">
+                <div class="aihot-window" role="group" aria-label="AI HOT 时间范围">
+                  <button type="button" data-aihot-window="24">24h</button>
+                  <button type="button" data-aihot-window="72">3d</button>
+                  <button type="button" data-aihot-window="168" class="active">7d</button>
+                  <select id="aiHotWindow" aria-label="AI HOT 时间范围">
+                    <option value="24">24 小时</option>
+                    <option value="72">3 天</option>
+                    <option value="168" selected>7 天</option>
+                  </select>
+                </div>
+                <div class="aihot-categories" role="group" aria-label="AI HOT 分类">
+                  <button type="button" data-aihot-category="" class="active">全部</button>
+                  <button type="button" data-aihot-category="ai-models">模型</button>
+                  <button type="button" data-aihot-category="ai-products">产品</button>
+                  <button type="button" data-aihot-category="industry">行业</button>
+                  <button type="button" data-aihot-category="paper">论文</button>
+                  <button type="button" data-aihot-category="tip">观点</button>
+                  <select id="aiHotCategory" aria-label="AI HOT 分类">
+                    <option value="">全部</option>
+                    <option value="ai-models">模型</option>
+                    <option value="ai-products">产品</option>
+                    <option value="industry">行业</option>
+                    <option value="paper">论文</option>
+                    <option value="tip">观点</option>
+                  </select>
+                </div>
+                <button class="round-command aihot-refresh" id="refreshAiHotButton" type="button" aria-label="刷新 AI HOT" title="刷新 AI HOT"></button>
+              </section>
+              <section class="aihot-search" aria-label="AI HOT 搜索">
+                <input id="aiHotSearch" type="text" placeholder="搜索 OpenAI / Sora / RAG" aria-label="AI HOT 关键词" />
+                <button class="quiet-text" id="searchAiHotButton" type="button">搜索</button>
+              </section>
+              <section class="aihot-status" id="aiHotStatus" aria-live="polite"></section>
+              <section class="aihot-list" id="aiHotList" aria-label="AI HOT 列表"></section>
+            </div>
+          </section>
+
           <section class="view" id="planView" data-view="plan" aria-label="每日规划与复盘">
             <div class="tabs" role="tablist" aria-label="规划复盘切换">
               <button class="tab" id="planTabButton" type="button" role="tab" aria-controls="planPane">规划</button>
@@ -62,10 +182,58 @@
                   <span class="section-label">今日重点</span>
                   <input id="focusInput" type="text" aria-label="今日重点" />
                 </div>
-                <div class="task-tools">
-                  <input id="taskInput" type="text" placeholder="添加任务" aria-label="添加任务标题" />
-                  <button class="round-command" id="addTaskButton" type="button" aria-label="加入规划" title="加入规划"></button>
-                </div>
+                <section class="task-tools" aria-label="添加任务">
+                  <div class="task-title-row">
+                    <label class="mini-field task-name-field">
+                      <span>任务</span>
+                      <input id="taskInput" type="text" placeholder="任务名称" aria-label="任务名称" />
+                    </label>
+                    <button class="round-command" id="addTaskButton" type="button" aria-label="加入规划" title="加入规划"></button>
+                  </div>
+                  <div class="task-field-grid">
+                    <label class="mini-field">
+                      <span>标签</span>
+                      <input id="taskTagInput" type="text" placeholder="学习" aria-label="任务标签" />
+                    </label>
+                    <label class="mini-field">
+                      <span>优先级</span>
+                      <select id="taskPriorityInput" aria-label="任务优先级">
+                        <option value="medium">中优先级</option>
+                        <option value="high">高优先级</option>
+                        <option value="low">低优先级</option>
+                      </select>
+                    </label>
+                    <label class="mini-field">
+                      <span>预计</span>
+                      <input id="taskMinutesInput" type="number" min="15" step="15" placeholder="30" aria-label="预计分钟" />
+                    </label>
+                  </div>
+                  <div class="task-field-grid schedule-fields">
+                    <label class="mini-field">
+                      <span>日期</span>
+                      <input id="taskDateInput" type="date" aria-label="安排日期" />
+                    </label>
+                    <label class="mini-field">
+                      <span>开始</span>
+                      <input id="taskStartInput" type="time" aria-label="安排开始时间" />
+                    </label>
+                    <label class="mini-field">
+                      <span>结束</span>
+                      <input id="taskEndInput" type="time" aria-label="安排结束时间" />
+                    </label>
+                    <label class="mini-field">
+                      <span>锁定</span>
+                      <select id="taskLockInput" aria-label="时间块锁定程度">
+                        <option value="soft">普通</option>
+                        <option value="locked">锁定</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="mini-field task-notes-field">
+                    <span>备注</span>
+                    <textarea id="taskNotesInput" rows="2" placeholder="补充材料、地点或上下文" aria-label="任务备注"></textarea>
+                  </label>
+                </section>
                 <section class="common-task-panel" aria-label="常用任务">
                   <div class="common-task-head">
                     <strong>常用任务</strong>
@@ -100,6 +268,60 @@
                   <span><strong>同步到 Obsidian</strong><em>写入选中日期 Daily Note</em></span>
                 </button>
               </section>
+            </div>
+          </section>
+
+          <section class="view" id="longTaskView" data-view="longtasks" aria-label="长期任务池">
+            <div class="longtask-layout">
+              <section class="longtask-compose" aria-label="新增长期任务">
+                <div class="longtask-compose-head">
+                  <span class="section-label">长期任务池</span>
+                  <strong>把方向沉下来，每天只取下一步</strong>
+                </div>
+                <label class="mini-field longtask-title-field">
+                  <span>标题</span>
+                  <input id="longTaskTitle" type="text" placeholder="持续追踪 AI 产品机会" aria-label="长期任务标题" />
+                </label>
+                <div class="longtask-field-grid">
+                  <label class="mini-field">
+                    <span>类型</span>
+                    <select id="longTaskType" aria-label="长期任务类型">
+                      <option value="project">项目</option>
+                      <option value="habit">习惯</option>
+                      <option value="study">学习</option>
+                      <option value="career">求职</option>
+                      <option value="research">研究</option>
+                    </select>
+                  </label>
+                  <label class="mini-field">
+                    <span>节奏</span>
+                    <select id="longTaskCadence" aria-label="长期任务节奏">
+                      <option value="daily">每天</option>
+                      <option value="weekly">每周</option>
+                      <option value="custom">自定义</option>
+                    </select>
+                  </label>
+                  <label class="mini-field">
+                    <span>进度</span>
+                    <input id="longTaskProgress" type="number" min="0" max="100" step="5" placeholder="0" aria-label="长期任务进度" />
+                  </label>
+                </div>
+                <div class="longtask-next-row">
+                  <label class="mini-field">
+                    <span>下一步</span>
+                    <input id="longTaskNextStep" type="text" placeholder="整理 3 条值得跟进的产品线索" aria-label="长期任务下一步" />
+                  </label>
+                  <button class="round-command" id="addLongTaskButton" type="button" aria-label="新增长期任务" title="新增长期任务"></button>
+                </div>
+              </section>
+
+              <section class="longtask-filters" aria-label="长期任务状态筛选">
+                <button type="button" data-longtask-status="active" class="active">活跃</button>
+                <button type="button" data-longtask-status="waiting">等待</button>
+                <button type="button" data-longtask-status="paused">暂停</button>
+                <button type="button" data-longtask-status="done">完成</button>
+              </section>
+              <section class="longtask-list" id="longTaskList" aria-label="长期任务列表"></section>
             </div>
           </section>
 

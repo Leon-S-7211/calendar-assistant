@@ -9,6 +9,8 @@
   var TIMELINE_START = 6 * 60;
   var TIMELINE_END = 24 * 60;
   var TIMELINE_SPAN = TIMELINE_END - TIMELINE_START;
+  var TIMELINE_MIN_ITEM_HEIGHT = 34;
+  var TIMELINE_ITEM_GAP = 4;
   var rules = window.CalendarRules;
   var obsidian = window.CalendarObsidian;
   var candidateRules = window.CalendarCandidates;
@@ -20,6 +22,15 @@
       icon: "icon-month",
       kicker: function () {
         return monthTitle(state.selectedDate);
+      }
+    },
+    {
+      id: "aihot",
+      title: "AI HOT",
+      label: "查看 AI HOT",
+      icon: "icon-aihot",
+      kicker: function () {
+        return aiHotState.fetchedAt ? "最新 AI 精选" : "左滑查看 AI 圈动态";
       }
     },
     {
@@ -38,6 +49,15 @@
       icon: "icon-plan",
       kicker: function () {
         return activePlanTab === "review" ? "21:00 后默认" : "今天还没绑定时间的事";
+      }
+    },
+    {
+      id: "longtasks",
+      title: "长期任务池",
+      label: "查看长期任务池",
+      icon: "icon-longtask",
+      kicker: function () {
+        return activeLongTaskStatus === "active" ? "从长期方向取今日下一步" : longTaskStatusText(activeLongTaskStatus);
       }
     },
     {
@@ -65,6 +85,8 @@
   var settings = await loadSettings();
   var activeView = "today";
   var activePlanTab = rules.defaultPlanTab(new Date());
+  var activeLongTaskStatus = "active";
+  var activeTimelineMode = "project";
   var editing = null;
   var editingDraft = null;
   var editingCandidateId = null;
@@ -80,6 +102,14 @@
   var taskDrag = null;
   var launcherDrag = null;
   var launcherHoverTimer = null;
+  var aiHotState = {
+    loading: false,
+    loaded: false,
+    error: "",
+    fetchedAt: "",
+    items: [],
+    expandedUrl: ""
+  };
 
   var els = {
     launcher: document.getElementById("launcher"),
@@ -94,7 +124,36 @@
     closePanelButton: document.getElementById("closePanelButton"),
     todayView: document.getElementById("todayView"),
     monthView: document.getElementById("monthView"),
+    aiHotView: document.getElementById("aiHotView"),
+    aiHotBriefTitle: document.getElementById("aiHotBriefTitle"),
+    aiHotBriefMeta: document.getElementById("aiHotBriefMeta"),
+    aiHotWindow: document.getElementById("aiHotWindow"),
+    aiHotCategory: document.getElementById("aiHotCategory"),
+    aiHotSearch: document.getElementById("aiHotSearch"),
+    refreshAiHotButton: document.getElementById("refreshAiHotButton"),
+    searchAiHotButton: document.getElementById("searchAiHotButton"),
+    aiHotStatus: document.getElementById("aiHotStatus"),
+    aiHotList: document.getElementById("aiHotList"),
     planView: document.getElementById("planView"),
+    longTaskView: document.getElementById("longTaskView"),
+    dashboardMonthTitle: document.getElementById("dashboardMonthTitle"),
+    dashboardWeekStrip: document.getElementById("dashboardWeekStrip"),
+    dashboardSelectedTitle: document.getElementById("dashboardSelectedTitle"),
+    dashboardLongTasks: document.getElementById("dashboardLongTasks"),
+    dashboardTodayDate: document.getElementById("dashboardTodayDate"),
+    dashboardTodayTasks: document.getElementById("dashboardTodayTasks"),
+    projectTimelineMonth: document.getElementById("projectTimelineMonth"),
+    projectTimeline: document.getElementById("projectTimeline"),
+    prevDayButton: document.getElementById("prevDayButton"),
+    jumpTodayButton: document.getElementById("jumpTodayButton"),
+    nextDayButton: document.getElementById("nextDayButton"),
+    longTaskTitle: document.getElementById("longTaskTitle"),
+    longTaskType: document.getElementById("longTaskType"),
+    longTaskCadence: document.getElementById("longTaskCadence"),
+    longTaskProgress: document.getElementById("longTaskProgress"),
+    longTaskNextStep: document.getElementById("longTaskNextStep"),
+    addLongTaskButton: document.getElementById("addLongTaskButton"),
+    longTaskList: document.getElementById("longTaskList"),
     timeAxis: document.getElementById("timeAxis"),
     timelineCanvas: document.getElementById("timelineCanvas"),
     opportunityStrip: document.getElementById("opportunityStrip"),
@@ -142,6 +201,14 @@
     disconnectGmailButton: document.getElementById("disconnectGmailButton"),
     focusInput: document.getElementById("focusInput"),
     taskInput: document.getElementById("taskInput"),
+    taskTagInput: document.getElementById("taskTagInput"),
+    taskPriorityInput: document.getElementById("taskPriorityInput"),
+    taskMinutesInput: document.getElementById("taskMinutesInput"),
+    taskDateInput: document.getElementById("taskDateInput"),
+    taskStartInput: document.getElementById("taskStartInput"),
+    taskEndInput: document.getElementById("taskEndInput"),
+    taskLockInput: document.getElementById("taskLockInput"),
+    taskNotesInput: document.getElementById("taskNotesInput"),
     addTaskButton: document.getElementById("addTaskButton"),
     commonTaskTitle: document.getElementById("commonTaskTitle"),
     commonTaskTag: document.getElementById("commonTaskTag"),
@@ -268,6 +335,7 @@
     next.timeBlocks = Array.isArray(next.timeBlocks) ? next.timeBlocks : [];
     next.tasks = Array.isArray(next.tasks) ? next.tasks : [];
     next.commonTasks = Array.isArray(next.commonTasks) ? next.commonTasks : [];
+    next.longTasks = Array.isArray(next.longTasks) ? next.longTasks : [];
     next.candidates = Array.isArray(next.candidates) ? next.candidates : [];
     next.opportunities = Array.isArray(next.opportunities) ? next.opportunities : [];
     next.opportunities = next.opportunities.filter(function (item) {
@@ -380,7 +448,21 @@
     return Number.isFinite(start) && start <= Date.now();
   }
 
+  function isCompletedTimelineItem(item) {
+    if (!item || !item.end) return false;
+    var end = new Date(item.end).getTime();
+    return Number.isFinite(end) && end <= Date.now();
+  }
+
+  function isReadonlyTimelineItem(item) {
+    if (!item) return false;
+    if (item.type === "timeBlock") return isCompletedTimelineItem(item);
+    return isStartedTimelineItem(item);
+  }
+
   function canDragTimelineItem(item) {
+    if (!item) return false;
+    if (item.type === "timeBlock") return !isCompletedTimelineItem(item);
     return !isStartedTimelineItem(item);
   }
 
@@ -401,7 +483,8 @@
     return Math.max(15, end - start);
   }
 
-  function earliestDragStartMinutes() {
+  function earliestDragStartMinutes(item) {
+    if (!item || item.type !== "timeBlock" || !item.dragLocked) return TIMELINE_START;
     var now = new Date();
     if (!isLocalDate(now, state.selectedDate)) return TIMELINE_START;
     return clampMinutes(ceilSnapMinutes(now.getHours() * 60 + now.getMinutes()), TIMELINE_START, TIMELINE_END);
@@ -426,6 +509,9 @@
     });
     els.panelTitle.textContent = viewDef.title;
     els.panelKicker.textContent = viewDef.kicker();
+    if (view === "aihot" && !aiHotState.loaded && !aiHotState.loading) {
+      loadAiHotItems();
+    }
   }
 
   function setShellOpen(open) {
@@ -480,11 +566,14 @@
 
   function render() {
     renderLauncher();
+    renderDashboard();
     renderTimeline();
     renderOpportunity();
     renderMonth();
+    renderAiHot();
     renderCandidates();
     renderPlan();
+    renderLongTasks();
     renderDataView();
     setPlanTab(activePlanTab);
     setView(activeView);
@@ -507,6 +596,368 @@
     els.launcher.classList.toggle("has-alert", canInterrupt);
   }
 
+  function renderDashboard() {
+    if (!els.dashboardWeekStrip) return;
+    var selected = parseDate(state.selectedDate);
+    var weekStart = addDays(selected, -((selected.getDay() + 6) % 7));
+    var todayText = toDateText(new Date());
+    var weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+
+    els.dashboardMonthTitle.textContent = monthTitle(state.selectedDate);
+    els.dashboardSelectedTitle.textContent =
+      (state.selectedDate === todayText ? "今天 " : "") + formatShortDate(selected) + " " + weekdayText(selected);
+    els.dashboardTodayDate.textContent = formatShortDate(selected);
+    els.projectTimelineMonth.textContent =
+      activeTimelineMode === "day" ? formatShortDate(selected) : selected.getMonth() + 1 + "月";
+
+    els.dashboardWeekStrip.innerHTML = weekdays
+      .map(function (weekday, index) {
+        var day = addDays(weekStart, index);
+        var dateText = toDateText(day);
+        var selectedClass = dateText === state.selectedDate ? " selected" : "";
+        var todayClass = dateText === todayText ? " today" : "";
+        return (
+          '<button class="week-day' +
+          selectedClass +
+          todayClass +
+          '" type="button" data-date="' +
+          dateText +
+          '"><span>' +
+          weekday +
+          "</span><strong>" +
+          day.getDate() +
+          "</strong></button>"
+        );
+      })
+      .join("");
+
+    els.dashboardWeekStrip.querySelectorAll(".week-day").forEach(function (button) {
+      button.addEventListener("click", function () {
+        state.selectedDate = button.dataset.date;
+        saveState();
+        render();
+      });
+    });
+
+    renderDashboardLongTasks();
+    renderDashboardTodayTasks();
+    renderBottomTimeline();
+  }
+
+  function renderBottomTimeline() {
+    document.querySelectorAll("[data-timeline-mode]").forEach(function (button) {
+      button.classList.toggle("active", button.dataset.timelineMode === activeTimelineMode);
+    });
+
+    if (activeTimelineMode === "day") {
+      renderDayProjectTimeline();
+      return;
+    }
+
+    renderProjectTimeline();
+  }
+
+  function renderDashboardLongTasks() {
+    var active = (state.longTasks || []).filter(function (task) {
+      return (task.status || "active") === "active";
+    });
+    var spotlight = active[0] || (state.longTasks || [])[0];
+
+    if (!spotlight) {
+      els.dashboardLongTasks.innerHTML =
+        '<div class="dashboard-empty">还没有长线项目。先把一个长期目标写下来，再拆成每天能推进的一步。</div>';
+      return;
+    }
+
+    if (active.length > 1) {
+      els.dashboardLongTasks.innerHTML =
+        '<div class="longtask-progress-stack">' +
+        active
+          .slice(0, 5)
+          .map(function (task) {
+            var progress = clampProgress(task.progress);
+            return (
+              '<article class="longtask-progress-row"><div><strong>' +
+              escapeHtml(task.title) +
+              "</strong><em>" +
+              escapeHtml(task.nextStep || longTaskTypeText(task.type)) +
+              '</em></div><span class="spotlight-progress"><i style="width:' +
+              progress +
+              '%"></i></span><b>' +
+              progress +
+              "%</b></article>"
+            );
+          })
+          .join("") +
+        (active.length > 5 ? '<p class="longtask-more">还有 ' + (active.length - 5) + " 个长线任务</p>" : "") +
+        "</div>";
+      return;
+    }
+
+    var progress = clampProgress(spotlight.progress);
+    var steps = buildLongTaskSteps(spotlight);
+    els.dashboardLongTasks.innerHTML =
+      '<article class="spotlight-project"><div class="project-check"></div><div><strong>' +
+      escapeHtml(spotlight.title) +
+      '</strong><span class="spotlight-progress"><i style="width:' +
+      progress +
+      '%"></i></span></div><em>' +
+      progress +
+      '%</em></article><div class="phase-list">' +
+      steps
+        .map(function (step, index) {
+          return (
+            '<div class="phase-row ' +
+            (index === 0 ? "done" : "") +
+            '"><i></i><span>' +
+            escapeHtml(step.label) +
+            '</span><strong>' +
+            escapeHtml(step.meta) +
+            "</strong></div>"
+          );
+        })
+        .join("") +
+      "</div>";
+  }
+
+  function buildLongTaskSteps(task) {
+    return [
+      { label: "阶段 1 需求与规划", meta: task.progress >= 20 ? "已启动" : "待开始" },
+      { label: "阶段 2 设计与评审", meta: task.progress >= 45 ? "推进中" : "待拆解" },
+      { label: "阶段 3 开发与测试", meta: task.progress >= 70 ? "推进中" : "待安排" },
+      { label: "阶段 4 上线与推广", meta: task.progress >= 95 ? "收尾中" : "待安排" }
+    ];
+  }
+
+  function renderDashboardTodayTasks() {
+    var selectedDate = state.selectedDate;
+    var tasks = (state.tasks || []).slice(0, 3).map(function (task) {
+      return {
+        id: task.id,
+        type: "task",
+        title: task.title,
+        tag: task.tag || "任务",
+        time: task.scheduledStart ? rules.timeText(task.scheduledStart) : "",
+        checked: task.status === "done"
+      };
+    });
+
+    if (!tasks.length) {
+      tasks = selectedItems()
+        .slice(0, 3)
+        .map(function (item) {
+          return {
+            id: item.id,
+            type: "timeline",
+            title: item.title,
+            tag: item.tag || (item.type === "event" ? "日程" : "时间块"),
+            time: rules.timeText(item.start),
+            checked: false
+          };
+        });
+    }
+
+    if (!tasks.length) {
+      els.dashboardTodayTasks.innerHTML = '<div class="dashboard-empty">今天还没有任务。可以从长线项目拆一个下一步。</div>';
+      return;
+    }
+
+    els.dashboardTodayTasks.innerHTML = tasks
+      .map(function (task) {
+        return (
+          '<article class="dashboard-task-row" data-id="' +
+          task.id +
+          '" data-type="' +
+          task.type +
+          '"><label><input type="checkbox" ' +
+          (task.checked ? "checked" : "") +
+          ' /><span></span></label><button type="button"><strong>' +
+          escapeHtml(task.title) +
+          '</strong><em>' +
+          escapeHtml(task.tag) +
+          (task.time ? " | " + escapeHtml(task.time) : "") +
+          "</em></button></article>"
+        );
+      })
+      .join("");
+
+    els.dashboardTodayTasks.querySelectorAll(".dashboard-task-row").forEach(function (row) {
+      var type = row.dataset.type;
+      row.querySelector("input").addEventListener("change", function (event) {
+        if (type !== "task") {
+          event.target.checked = false;
+          showToast("日程事项请在时间轴里双击编辑。");
+          return;
+        }
+        var task = state.tasks.find(function (entry) {
+          return entry.id === row.dataset.id;
+        });
+        if (!task) return;
+        task.status = event.target.checked ? "done" : "planned";
+        saveState();
+        render();
+      });
+      row.querySelector("button").addEventListener("click", function () {
+        if (type === "task") {
+          var task = state.tasks.find(function (entry) {
+            return entry.id === row.dataset.id;
+          });
+          if (task) scheduleTask(task);
+          return;
+        }
+        var item = findTimelineItem(row.dataset.id);
+        if (item) openEditor(item);
+      });
+    });
+  }
+
+  function renderProjectTimeline() {
+    var selected = parseDate(state.selectedDate);
+    var days = [];
+    for (var offset = -6; offset <= 10; offset += 1) {
+      days.push(addDays(selected, offset));
+    }
+    var rows = [
+      { name: "需求与规划", tone: "jade", start: 0, span: 4 },
+      { name: "设计与评审", tone: "peony", start: 3, span: 5 },
+      { name: "开发与测试", tone: "jade", start: 6, span: 8 },
+      { name: "上线与推广", tone: "gold", start: 12, span: 4 }
+    ];
+    var selectedIndex = 6;
+
+    els.projectTimeline.innerHTML =
+      '<div class="project-axis-labels"><span></span>' +
+      days
+        .map(function (day, index) {
+          return '<time class="' + (index === selectedIndex ? "selected" : "") + '">' + day.getDate() + "</time>";
+        })
+        .join("") +
+      '</div><div class="project-lanes">' +
+      rows
+        .map(function (row) {
+          return (
+            '<div class="project-lane"><strong><i class="' +
+            row.tone +
+            '"></i>' +
+            row.name +
+            '</strong><div class="project-grid-line"><span class="project-bar ' +
+            row.tone +
+            '" style="--bar-start:' +
+            row.start +
+            ";--bar-span:" +
+            row.span +
+            ';">' +
+            row.name +
+            "</span></div></div>"
+          );
+        })
+        .join("") +
+      '<div class="project-today-line" style="--today-index:' +
+      selectedIndex +
+      ';"><span></span></div></div>';
+  }
+
+  function renderDayProjectTimeline() {
+    var items = selectedItems().map(function (item) {
+      return {
+        id: item.id,
+        type: "timeline",
+        title: item.title,
+        tag: item.tag || (item.type === "event" ? "日程" : "时间块"),
+        start: timelineStartMinutes(item),
+        duration: timelineDurationMinutes(item),
+        tone: tagTone(item.tag)
+      };
+    });
+
+    if (!items.length) {
+      var cursor = 9 * 60;
+      items = (state.tasks || [])
+        .filter(function (task) {
+          return task.status !== "done";
+        })
+        .slice(0, 12)
+        .map(function (task) {
+          var duration = taskDurationMinutes(task);
+          var start = cursor;
+          cursor = Math.min(TIMELINE_END - 30, cursor + duration + 15);
+          return {
+            id: task.id,
+            type: "task",
+            title: task.title,
+            tag: task.tag || "任务",
+            start: start,
+            duration: duration,
+            tone: tagTone(task.tag)
+          };
+        });
+    }
+
+    var hours = [];
+    for (var hour = TIMELINE_START / 60; hour <= TIMELINE_END / 60; hour += 2) {
+      hours.push(hour);
+    }
+
+    if (!items.length) {
+      els.projectTimeline.innerHTML =
+        '<div class="day-plan-timeline empty"><div class="day-time-axis">' +
+        hours
+          .map(function (hour) {
+            return '<span style="--x:' + minuteToTop(hour * 60) + '%">' + pad(hour) + ":00</span>";
+          })
+          .join("") +
+        '</div><div class="dashboard-empty">今天还没有可展示的任务。先在规划页添加任务，或把任务安排到具体时间。</div></div>';
+      return;
+    }
+
+    els.projectTimeline.innerHTML =
+      '<div class="day-plan-timeline"><div class="day-time-axis">' +
+      hours
+        .map(function (hour) {
+          return '<span style="--x:' + minuteToTop(hour * 60) + '%">' + pad(hour) + ":00</span>";
+        })
+        .join("") +
+      '</div><div class="day-plan-scroll">' +
+      items
+        .map(function (item) {
+          var start = clampMinutes(item.start, TIMELINE_START, TIMELINE_END);
+          var span = Math.min(item.duration, TIMELINE_END - start);
+          return (
+            '<div class="day-plan-row"><strong>' +
+            escapeHtml(item.title) +
+            '</strong><div class="day-plan-grid"><button type="button" class="day-plan-bar ' +
+            item.tone +
+            '" data-id="' +
+            item.id +
+            '" data-type="' +
+            item.type +
+            '" style="--bar-start:' +
+            minuteToTop(start) +
+            "%;--bar-span:" +
+            (span / TIMELINE_SPAN) * 100 +
+            '%"><span>' +
+            escapeHtml(item.title) +
+            "</span><em>" +
+            escapeHtml(minutesToTimeValue(start) + "-" + minutesToTimeValue(start + span) + " · " + span + "分钟") +
+            "</em></button></div></div>"
+          );
+        })
+        .join("") +
+      "</div></div>";
+
+    els.projectTimeline.querySelectorAll(".day-plan-bar").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (button.dataset.type === "task") {
+          var task = findTask(button.dataset.id);
+          if (task) scheduleTask(task);
+          return;
+        }
+        var item = findTimelineItem(button.dataset.id);
+        if (item) openEditor(item);
+      });
+    });
+  }
+
   function renderTimeline() {
     els.timeAxis.innerHTML = "";
     els.timelineCanvas.innerHTML = "";
@@ -523,22 +974,32 @@
       els.timelineCanvas.appendChild(mark);
     }
 
-    selectedItems().forEach(function (item) {
+    layoutTimelineItems(selectedItems()).forEach(function (entry) {
+      var item = entry.item;
       var card = document.createElement("button");
       card.type = "button";
       card.className = "timeline-item " + item.type + " " + tagTone(item.tag);
-      card.style.top = minuteToTop(timelineStartMinutes(item)) + "%";
-      card.style.height = Math.max(48, minuteToHeight(timelineDurationMinutes(item))) + "px";
+      card.style.top = entry.top + "%";
+      card.style.left = entry.left + "px";
+      card.style.right = "auto";
+      card.style.width = entry.width + "px";
+      card.style.height = entry.height + "px";
+      card.style.setProperty("--duration-height", entry.durationHeight + "px");
+      var duration = entry.duration;
+      if (duration <= 30) card.classList.add("micro");
+      if (duration < 60) card.classList.add("short");
       var started = isStartedTimelineItem(item);
+      var completed = isCompletedTimelineItem(item);
       var canDrag = canDragTimelineItem(item);
-      if (started) card.classList.add("expired");
+      if ((item.type === "timeBlock" && completed) || (item.type !== "timeBlock" && started)) card.classList.add("expired");
+      if (item.dragLocked) card.classList.add("fixed");
       if (canDrag) card.classList.add("draggable");
-      card.title = started ? "时间已经开始，不能再拖动，只能双击后删除" : "双击编辑；拖动调整时间";
+      card.title = timelineItemTitle(item, canDrag);
       card.innerHTML =
         '<span class="item-symbol"></span><span class="item-main"><strong></strong><em></em></span><time></time>';
       card.querySelector("strong").textContent = item.title;
       card.querySelector("em").textContent = buildMeta(item);
-      card.querySelector("time").textContent = rules.timeText(item.start);
+      card.querySelector("time").textContent = timelineTimeRange(item);
       card.addEventListener("dblclick", function () {
         openEditor(item);
       });
@@ -553,6 +1014,83 @@
       nowLine.style.top = minuteToTop(now.getHours() * 60 + now.getMinutes()) + "%";
       els.timelineCanvas.appendChild(nowLine);
     }
+  }
+
+  function layoutTimelineItems(items) {
+    var canvasHeight = Math.max(els.timelineCanvas.clientHeight, 1);
+    var canvasWidth = Math.max(els.timelineCanvas.clientWidth, 1);
+    var prepared = items
+      .map(function (item) {
+        var start = timelineStartMinutes(item);
+        var duration = timelineDurationMinutes(item);
+        var top = minuteToTop(start);
+        var topPx = (top / 100) * canvasHeight;
+        var proportionalHeight = minuteToHeight(duration);
+        var height = Math.max(Math.ceil(proportionalHeight), TIMELINE_MIN_ITEM_HEIGHT);
+        return {
+          item: item,
+          start: start,
+          duration: duration,
+          top: top,
+          topPx: topPx,
+          height: height,
+          durationHeight: Math.max(6, Math.min(height, Math.ceil(proportionalHeight))),
+          lane: 0,
+          lanes: 1
+        };
+      })
+      .sort(function (a, b) {
+        return a.start - b.start || a.duration - b.duration;
+      });
+
+    var group = [];
+    var laneEnds = [];
+    var groupEnd = -Infinity;
+
+    function finishGroup() {
+      if (!group.length) return;
+      var laneCount = Math.max(1, laneEnds.length);
+      var laneWidth = Math.max(1, (canvasWidth - 24) / laneCount);
+      group.forEach(function (entry) {
+        entry.lanes = laneCount;
+        entry.left = 18 + entry.lane * laneWidth;
+        entry.width = Math.max(1, laneWidth - 6);
+      });
+      group = [];
+      laneEnds = [];
+      groupEnd = -Infinity;
+    }
+
+    prepared.forEach(function (entry) {
+      if (group.length && entry.topPx >= groupEnd + TIMELINE_ITEM_GAP) {
+        finishGroup();
+      }
+
+      var lane = laneEnds.findIndex(function (endPx) {
+        return entry.topPx >= endPx + TIMELINE_ITEM_GAP;
+      });
+      if (lane < 0) lane = laneEnds.length;
+
+      entry.lane = lane;
+      laneEnds[lane] = entry.topPx + entry.height;
+      groupEnd = Math.max(groupEnd, laneEnds[lane]);
+      group.push(entry);
+    });
+
+    finishGroup();
+    return prepared;
+  }
+
+  function timelineTimeRange(item) {
+    return rules.timeText(item.start) + "-" + rules.timeText(item.end);
+  }
+
+  function timelineItemTitle(item, canDrag) {
+    if (canDrag && item.type === "timeBlock" && item.dragLocked) return "已调整过一次；只能拖到当前时间之后";
+    if (canDrag) return "双击编辑；拖动调整时间";
+    if (isCompletedTimelineItem(item)) return "时间已经结束，不能再拖动，只能双击后删除";
+    if (isStartedTimelineItem(item)) return "时间已经开始，不能再拖动，只能双击后删除";
+    return "双击编辑";
   }
 
   function renderOpportunity() {
@@ -623,7 +1161,7 @@
 
       var startMinutes = timelineStartMinutes(item);
       var duration = timelineDurationMinutes(item);
-      var minStart = earliestDragStartMinutes();
+      var minStart = earliestDragStartMinutes(item);
       var maxStart = TIMELINE_END - duration;
       if (minStart > maxStart) {
         showToast("今天剩余时间放不下这个事项，只能删除或改到明天。");
@@ -670,7 +1208,7 @@
       });
 
       card.style.top = minuteToTop(nextStart) + "%";
-      card.querySelector("time").textContent = minutesToTimeValue(nextStart);
+      card.querySelector("time").textContent = minutesToTimeValue(nextStart) + "-" + minutesToTimeValue(nextEnd);
       event.preventDefault();
     });
 
@@ -705,10 +1243,15 @@
       return;
     }
 
-    if (isStartedTimelineItem(original)) {
+    if (!canDragTimelineItem(original)) {
       render();
-      showToast("这个事项已经开始，不能再拖动，只能删除。");
+      showToast("这个事项已经固定，不能再拖动，只能删除。");
       return;
+    }
+
+    if (drag.draft.type === "timeBlock") {
+      drag.draft.dragLocked = true;
+      drag.draft.dragLockedAt = new Date().toISOString();
     }
 
     var result = rules.detectConflicts(timelineItems(), drag.draft, { ignoreId: drag.id });
@@ -721,8 +1264,12 @@
 
     original.start = drag.draft.start;
     original.end = drag.draft.end;
+    if (original.type === "timeBlock") {
+      original.dragLocked = true;
+      original.dragLockedAt = drag.draft.dragLockedAt;
+    }
     saveState();
-    showToast("已移动到 " + rules.timeText(original.start) + "-" + rules.timeText(original.end) + "。");
+    showToast("已移动到 " + rules.timeText(original.start) + "-" + rules.timeText(original.end) + "，并固定位置。");
     render();
   }
 
@@ -743,6 +1290,7 @@
       var muted = cursor.getMonth() !== month ? " muted" : "";
       var selected = dateText === state.selectedDate ? " selected" : "";
       var bars = buildDensityBars(count);
+      var monthCellCopy = count ? count + " 项安排" : "空闲";
       html +=
         '<button class="month-day' +
         muted +
@@ -755,7 +1303,7 @@
         '</span><span class="density">' +
         bars +
         '</span><strong>' +
-        rules.densityCopy(count) +
+        monthCellCopy +
         "</strong></button>";
       cursor.setDate(cursor.getDate() + 1);
     }
@@ -806,11 +1354,330 @@
     });
   }
 
+  function renderAiHot() {
+    if (!els.aiHotStatus || !els.aiHotList) return;
+    syncAiHotControls();
+    if (els.refreshAiHotButton) els.refreshAiHotButton.classList.toggle("loading", aiHotState.loading);
+
+    if (!window.codexCalendarAIHot) {
+      els.aiHotStatus.className = "aihot-status warn";
+      els.aiHotStatus.textContent = "AI HOT 资讯需要桌面端主进程请求；浏览器预览里暂不可用。";
+      els.aiHotList.innerHTML = "";
+      updateAiHotBrief([]);
+      return;
+    }
+
+    if (aiHotState.loading) {
+      els.aiHotStatus.className = "aihot-status";
+      els.aiHotStatus.textContent = "正在刷新 AI HOT 精选...";
+      els.aiHotList.innerHTML =
+        '<div class="aihot-skeleton"></div><div class="aihot-skeleton short"></div><div class="aihot-skeleton"></div>';
+      updateAiHotBrief(aiHotState.items || []);
+      return;
+    }
+
+    if (aiHotState.error) {
+      els.aiHotStatus.className = "aihot-status warn";
+      els.aiHotStatus.textContent = aiHotState.error;
+      els.aiHotList.innerHTML = "";
+      updateAiHotBrief([]);
+      return;
+    }
+
+    if (!aiHotState.loaded) {
+      els.aiHotStatus.className = "aihot-status";
+      els.aiHotStatus.textContent = "打开后自动加载最近 AI 精选，也可以输入关键词搜索。";
+      els.aiHotList.innerHTML = "";
+      updateAiHotBrief([]);
+      return;
+    }
+
+    var items = aiHotState.items || [];
+    updateAiHotBrief(items);
+    els.aiHotStatus.className = "aihot-status";
+    els.aiHotStatus.innerHTML = items.length
+      ? '<span class="aihot-status-main">共 ' +
+        items.length +
+        " 条 · " +
+        escapeHtml(formatAiHotFetchedAt(aiHotState.fetchedAt)) +
+        '</span><span class="aihot-status-sub">' +
+        escapeHtml(aiHotThemeSummary(items)) +
+        "</span>"
+      : "这组筛选下暂时没有条目。";
+
+    if (!items.length) {
+      els.aiHotList.innerHTML = '<p class="empty-copy">换个分类或关键词再试试。</p>';
+      return;
+    }
+
+    els.aiHotList.innerHTML = groupAiHotItems(items)
+      .map(function (group) {
+        return (
+          '<section class="aihot-group"><div class="aihot-group-head"><strong>' +
+          escapeHtml(categoryLabel(group.category)) +
+          "</strong><span>" +
+          group.items.length +
+          " 条</span></div>" +
+          group.items
+            .map(function (item) {
+              var key = aiHotItemKey(item);
+              var expanded = aiHotState.expandedUrl === key;
+              var tone = aiHotTone(item.category);
+              return (
+                '<article class="aihot-card ' +
+                tone +
+                (expanded ? " expanded" : "") +
+                '" data-key="' +
+                escapeHtml(key) +
+                '"><div class="aihot-card-head"><span><i></i>' +
+                escapeHtml(categoryLabel(item.category)) +
+                '</span><time>' +
+                escapeHtml(relativeAiHotTime(item.publishedAt)) +
+                '</time></div><button class="aihot-title" data-aihot-action="expand" type="button">' +
+                escapeHtml(item.title || "未命名条目") +
+                '</button><p class="aihot-summary">' +
+                escapeHtml(aiHotImpact(item)) +
+                '</p><div class="aihot-source"><span>' +
+                escapeHtml(item.source || "AI HOT") +
+                '</span><strong>' +
+                escapeHtml(aiHotImportanceLabel(item)) +
+                "</strong></div>" +
+                '<div class="aihot-detail"><p>' +
+                escapeHtml(item.summary || "暂无摘要。") +
+                '</p><div class="aihot-actions"><button type="button" data-aihot-action="review">加入复盘</button><button type="button" data-aihot-action="task">转任务</button><button type="button" data-aihot-action="open">打开来源</button></div></div></article>'
+              );
+            })
+            .join("") +
+          "</section>"
+        );
+      })
+      .join("");
+
+    els.aiHotList.querySelectorAll(".aihot-card").forEach(function (card) {
+      var item = items.find(function (entry) {
+        return aiHotItemKey(entry) === card.dataset.key;
+      });
+      card.querySelectorAll("[data-aihot-action]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var action = button.dataset.aihotAction;
+          if (action === "expand") {
+            aiHotState.expandedUrl = aiHotState.expandedUrl === card.dataset.key ? "" : card.dataset.key;
+            renderAiHot();
+            return;
+          }
+          if (action === "open") openAiHotUrl(item && item.url);
+          if (action === "task") createTaskFromAiHot(item);
+          if (action === "review") appendAiHotToReview(item);
+        });
+      });
+    });
+  }
+
+  function syncAiHotControls() {
+    document.querySelectorAll("[data-aihot-window]").forEach(function (button) {
+      button.classList.toggle("active", button.dataset.aihotWindow === els.aiHotWindow.value);
+    });
+    document.querySelectorAll("[data-aihot-category]").forEach(function (button) {
+      button.classList.toggle("active", button.dataset.aihotCategory === els.aiHotCategory.value);
+    });
+  }
+
+  function updateAiHotBrief(items) {
+    if (!els.aiHotBriefTitle || !els.aiHotBriefMeta) return;
+    var list = items || [];
+    if (!list.length) {
+      els.aiHotBriefTitle.textContent = "AI 情报面板";
+      els.aiHotBriefMeta.textContent = aiHotState.loaded ? "当前筛选暂无内容" : "打开后自动刷新精选热点";
+      return;
+    }
+    els.aiHotBriefTitle.textContent = aiHotThemeSummary(list);
+    els.aiHotBriefMeta.textContent = list.length + " 条精选 · " + formatAiHotFetchedAt(aiHotState.fetchedAt);
+  }
+
+  function aiHotThemeSummary(items) {
+    var counts = {};
+    items.forEach(function (item) {
+      var label = categoryLabel(item.category);
+      counts[label] = (counts[label] || 0) + 1;
+    });
+    var themes = Object.keys(counts)
+      .sort(function (a, b) {
+        return counts[b] - counts[a];
+      })
+      .slice(0, 3);
+    return themes.length ? themes.join(" / ") : "精选热点";
+  }
+
+  function groupAiHotItems(items) {
+    var order = ["ai-models", "ai-products", "industry", "paper", "tip", ""];
+    var groups = {};
+    items.forEach(function (item) {
+      var category = item.category || "";
+      groups[category] = groups[category] || [];
+      groups[category].push(item);
+    });
+    return Object.keys(groups)
+      .sort(function (a, b) {
+        var ai = order.indexOf(a);
+        var bi = order.indexOf(b);
+        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      })
+      .map(function (category) {
+        return { category: category, items: groups[category] };
+      });
+  }
+
+  function aiHotItemKey(item) {
+    return String((item && (item.url || item.id || item.title)) || "");
+  }
+
+  function aiHotTone(category) {
+    if (category === "ai-models") return "jade";
+    if (category === "ai-products") return "iris";
+    if (category === "paper") return "gold";
+    if (category === "industry") return "peony";
+    return "neutral";
+  }
+
+  function aiHotImpact(item) {
+    var summary = String((item && item.summary) || "").trim();
+    if (!summary) return "值得稍后展开看一眼。";
+    return summary.length > 68 ? summary.slice(0, 68) + "..." : summary;
+  }
+
+  function aiHotImportanceLabel(item) {
+    if (item && item.score >= 80) return "高热度";
+    if (item && item.score >= 50) return "升温中";
+    if (/模型|发布|OpenAI|Claude|Gemini|Sora|Agent/i.test((item && item.title) || "")) return "重点";
+    return "可扫读";
+  }
+
+  async function loadAiHotItems() {
+    if (!window.codexCalendarAIHot || aiHotState.loading) {
+      renderAiHot();
+      return;
+    }
+
+    aiHotState.loading = true;
+    aiHotState.error = "";
+    renderAiHot();
+
+    try {
+      var result = await window.codexCalendarAIHot.items({
+        mode: "selected",
+        take: 60,
+        hours: Number(els.aiHotWindow.value) || 168,
+        category: els.aiHotCategory.value,
+        q: els.aiHotSearch.value.trim()
+      });
+      aiHotState.loaded = true;
+      aiHotState.fetchedAt = result.fetchedAt;
+      aiHotState.items = Array.isArray(result.items) ? result.items : [];
+    } catch (error) {
+      aiHotState.loaded = false;
+      aiHotState.items = [];
+      aiHotState.error = error && error.message ? error.message : "AI HOT 刷新失败，请稍后再试。";
+    } finally {
+      aiHotState.loading = false;
+      renderAiHot();
+      if (activeView === "aihot") setView("aihot");
+    }
+  }
+
+  function openAiHotUrl(url) {
+    if (!url) return;
+    if (window.codexCalendarAIHot && window.codexCalendarAIHot.openExternal) {
+      window.codexCalendarAIHot.openExternal(url).catch(function () {
+        window.open(url, "_blank", "noopener");
+      });
+      return;
+    }
+    window.open(url, "_blank", "noopener");
+  }
+
+  function createTaskFromAiHot(item) {
+    if (!item) return;
+    var key = aiHotItemKey(item);
+    var existing = state.tasks.find(function (task) {
+      return task.aiHotKey === key;
+    });
+    if (existing) {
+      activeView = "plan";
+      activePlanTab = "plan";
+      showToast("这条热点已经转过任务，已切到今日规划。");
+      render();
+      return;
+    }
+
+    state.tasks.unshift({
+      id: makeId("tsk"),
+      type: "task",
+      title: "阅读：" + String(item.title || "AI HOT 条目").slice(0, 60),
+      priority: aiHotImportanceLabel(item) === "高热度" ? "high" : "medium",
+      estimatedMinutes: 30,
+      tag: "AI HOT",
+      notes: [item.summary || "", item.url || ""].filter(Boolean).join("\n"),
+      status: "planned",
+      linkedTimeBlockIds: [],
+      aiHotKey: key
+    });
+    activeView = "plan";
+    activePlanTab = "plan";
+    saveState();
+    showToast("已转成今日任务，仍不会自动占用时间轴。");
+    render();
+  }
+
+  function appendAiHotToReview(item) {
+    if (!item) return;
+    var line = "AI HOT：" + (item.title || "未命名条目");
+    if (item.summary) line += " — " + aiHotImpact(item);
+    if ((state.review.done || "").indexOf(line) !== -1) {
+      showToast("这条热点已经在复盘里。");
+      return;
+    }
+    state.review.done = (state.review.done ? state.review.done.trimEnd() + "\n" : "") + line;
+    activeView = "plan";
+    activePlanTab = "review";
+    saveState();
+    showToast("已加入今日复盘。");
+    render();
+  }
+
+  function categoryLabel(category) {
+    var labels = {
+      "ai-models": "模型",
+      "ai-products": "产品",
+      industry: "行业",
+      paper: "论文",
+      tip: "观点"
+    };
+    return labels[category] || "精选";
+  }
+
+  function relativeAiHotTime(value) {
+    if (!value) return "时间未知";
+    var date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "时间未知";
+    var diffMinutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+    if (diffMinutes < 60) return diffMinutes + " 分钟前";
+    if (diffMinutes < 24 * 60) return Math.round(diffMinutes / 60) + " 小时前";
+    return pad(date.getMonth() + 1) + "/" + pad(date.getDate()) + " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
+  function formatAiHotFetchedAt(value) {
+    if (!value) return "尚未刷新";
+    var date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "刚刚刷新";
+    return "刷新于 " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
   function renderPlan() {
     els.focusInput.value = state.focus || "";
     els.doneReview.value = state.review.done || "";
     els.stuckReview.value = state.review.stuck || "";
     els.tomorrowReview.value = state.review.tomorrow || "";
+    if (els.taskDateInput && !els.taskDateInput.value) els.taskDateInput.value = state.selectedDate;
     renderCommonTasks();
 
     els.taskList.innerHTML = state.tasks
@@ -831,7 +1698,7 @@
           priorityText(task.priority) +
           " · " +
           task.estimatedMinutes +
-          " 分钟</em></button><button class=\"schedule-command\" type=\"button\">安排</button></article>"
+          ' 分钟</em></button><span class="task-row-actions"><button class="schedule-command" type="button">安排</button><button class="delete-task-command" type="button" aria-label="删除任务">删除</button></span></article>'
         );
       })
       .join("");
@@ -847,6 +1714,9 @@
       });
       row.querySelector(".schedule-command").addEventListener("click", function () {
         scheduleTask(task);
+      });
+      row.querySelector(".delete-task-command").addEventListener("click", function () {
+        deleteTask(task);
       });
       row.querySelector(".task-main").addEventListener("click", function (event) {
         if (suppressTaskClick) {
@@ -898,6 +1768,201 @@
         render();
       });
     });
+  }
+
+  function deleteTask(task) {
+    if (!task) return;
+    var linkedIds = new Set(task.linkedTimeBlockIds || []);
+    state.tasks = state.tasks.filter(function (entry) {
+      return entry.id !== task.id;
+    });
+    state.timeBlocks = state.timeBlocks.filter(function (block) {
+      return block.linkedTaskId !== task.id && !linkedIds.has(block.id);
+    });
+    saveState();
+    showToast("任务已删除，关联的时间块也已移除。");
+    render();
+  }
+
+  function renderLongTasks() {
+    if (!els.longTaskList) return;
+    state.longTasks = state.longTasks || [];
+    document.querySelectorAll("[data-longtask-status]").forEach(function (button) {
+      button.classList.toggle("active", button.dataset.longtaskStatus === activeLongTaskStatus);
+    });
+
+    var list = state.longTasks.filter(function (task) {
+      return (task.status || "active") === activeLongTaskStatus;
+    });
+
+    if (!list.length) {
+      els.longTaskList.innerHTML =
+        '<div class="longtask-empty"><strong>' +
+        escapeHtml(longTaskStatusText(activeLongTaskStatus)) +
+        '</strong><span>这里还没有长期任务。把一个方向写下来，再从它拆出今日下一步。</span></div>';
+      return;
+    }
+
+    els.longTaskList.innerHTML = list
+      .map(function (task) {
+        var progress = clampProgress(task.progress);
+        return (
+          '<article class="longtask-row ' +
+          escapeHtml(task.status || "active") +
+          '" data-id="' +
+          task.id +
+          '"><div class="longtask-mark ' +
+          escapeHtml(task.type || "project") +
+          '"></div><button class="longtask-main" type="button"><strong>' +
+          escapeHtml(task.title) +
+          "</strong><em>" +
+          escapeHtml(longTaskTypeText(task.type)) +
+          " · " +
+          escapeHtml(longTaskCadenceText(task.cadence)) +
+          " · 下一步：" +
+          escapeHtml(task.nextStep || "待拆解") +
+          '</em><span class="longtask-progress"><i style="width:' +
+          progress +
+          '%"></i></span></button><div class="longtask-actions"><button type="button" data-longtask-action="today">今日一步</button><button type="button" data-longtask-action="pause">' +
+          (task.status === "paused" ? "恢复" : "暂停") +
+          '</button><button type="button" data-longtask-action="done">' +
+          (task.status === "done" ? "重启" : "完成") +
+          "</button></div></article>"
+        );
+      })
+      .join("");
+
+    els.longTaskList.querySelectorAll(".longtask-row").forEach(function (row) {
+      var task = findLongTask(row.dataset.id);
+      row.querySelector(".longtask-main").addEventListener("click", function () {
+        showToast(task && task.nextStep ? "下一步：" + task.nextStep : "给长期任务补一个下一步，就能生成今日任务。");
+      });
+      row.querySelectorAll("[data-longtask-action]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          handleLongTaskAction(task, button.dataset.longtaskAction);
+        });
+      });
+    });
+  }
+
+  function addLongTask() {
+    var title = els.longTaskTitle.value.trim();
+    if (!title) return;
+    state.longTasks.unshift({
+      id: makeId("lng"),
+      type: els.longTaskType.value || "project",
+      title: title,
+      cadence: els.longTaskCadence.value || "weekly",
+      nextStep: els.longTaskNextStep.value.trim(),
+      progress: clampProgress(els.longTaskProgress.value),
+      status: "active",
+      createdAt: new Date().toISOString(),
+      lastMovedAt: ""
+    });
+    els.longTaskTitle.value = "";
+    els.longTaskNextStep.value = "";
+    els.longTaskProgress.value = "";
+    activeLongTaskStatus = "active";
+    saveState();
+    showToast("长期任务已保存，可以从它生成今日下一步。");
+    render();
+  }
+
+  function handleLongTaskAction(task, action) {
+    if (!task) return;
+    if (action === "today") {
+      createTaskFromLongTask(task);
+      return;
+    }
+    if (action === "pause") {
+      task.status = task.status === "paused" ? "active" : "paused";
+      task.lastMovedAt = new Date().toISOString();
+      activeLongTaskStatus = task.status;
+      saveState();
+      showToast(task.status === "paused" ? "已暂停，不会出现在活跃池。" : "已恢复到活跃池。");
+      render();
+      return;
+    }
+    if (action === "done") {
+      task.status = task.status === "done" ? "active" : "done";
+      task.progress = task.status === "done" ? 100 : clampProgress(task.progress);
+      task.lastMovedAt = new Date().toISOString();
+      activeLongTaskStatus = task.status;
+      saveState();
+      showToast(task.status === "done" ? "长期任务已完成。" : "已重新放回活跃池。");
+      render();
+    }
+  }
+
+  function createTaskFromLongTask(longTask) {
+    var title = longTask.nextStep || longTask.title;
+    var existing = state.tasks.find(function (task) {
+      return task.linkedLongTaskId === longTask.id && task.status !== "done";
+    });
+    if (existing) {
+      activeView = "plan";
+      activePlanTab = "plan";
+      showToast("这个长期任务已经有未完成的今日一步。");
+      render();
+      return;
+    }
+    state.tasks.unshift({
+      id: makeId("tsk"),
+      type: "task",
+      title: title,
+      priority: "medium",
+      estimatedMinutes: 30,
+      tag: longTaskTypeText(longTask.type),
+      notes: "来自长期任务：" + longTask.title,
+      status: "planned",
+      linkedTimeBlockIds: [],
+      linkedLongTaskId: longTask.id
+    });
+    longTask.lastMovedAt = new Date().toISOString();
+    activeView = "plan";
+    activePlanTab = "plan";
+    saveState();
+    showToast("已生成今日下一步，还没有占用时间轴。");
+    render();
+  }
+
+  function findLongTask(id) {
+    return (state.longTasks || []).find(function (task) {
+      return task.id === id;
+    });
+  }
+
+  function clampProgress(value) {
+    var number = Number(value);
+    if (!Number.isFinite(number)) return 0;
+    return Math.min(100, Math.max(0, Math.round(number)));
+  }
+
+  function longTaskStatusText(status) {
+    if (status === "waiting") return "等待中的长期任务";
+    if (status === "paused") return "已暂停的长期任务";
+    if (status === "done") return "已完成的长期任务";
+    return "活跃长期任务";
+  }
+
+  function longTaskTypeText(type) {
+    var labels = {
+      project: "项目",
+      habit: "习惯",
+      study: "学习",
+      career: "求职",
+      research: "研究"
+    };
+    return labels[type] || "项目";
+  }
+
+  function longTaskCadenceText(cadence) {
+    var labels = {
+      daily: "每天",
+      weekly: "每周",
+      custom: "自定义"
+    };
+    return labels[cadence] || "每周";
   }
 
   function bindTaskDrag(row, task) {
@@ -1060,6 +2125,7 @@
       end: rules.withDateAndTime(state.selectedDate, minutesToTimeValue(endMinutes)),
       tag: task.tag,
       lockLevel: "soft",
+      notes: task.notes || "",
       linkedTaskId: task.id,
       source: "manual",
       createdBy: "user"
@@ -1335,7 +2401,7 @@
     editing = item ? { id: item.id, type: item.type } : null;
     editingDraft = item ? Object.assign({}, item) : null;
     editingCandidateId = options && options.candidateId ? options.candidateId : null;
-    editingDeleteOnly = Boolean(item && !editingCandidateId && isStartedTimelineItem(item));
+    editingDeleteOnly = Boolean(item && !editingCandidateId && isReadonlyTimelineItem(item));
     deleteArmed = false;
     var data =
       item ||
@@ -1414,11 +2480,16 @@
     };
     var previous = editing ? findTimelineItem(editing.id) || editingDraft : null;
     if (previous) {
-      ["linkedTaskId", "linkedOpportunityId"].forEach(function (key) {
+      ["linkedTaskId", "linkedOpportunityId", "dragLocked", "dragLockedAt"].forEach(function (key) {
         if (previous[key]) item[key] = previous[key];
       });
       if (previous.source) item.source = previous.source;
       if (previous.createdBy) item.createdBy = previous.createdBy;
+    }
+    if (editingDraft) {
+      ["linkedTaskId", "linkedOpportunityId", "dragLocked", "dragLockedAt"].forEach(function (key) {
+        if (editingDraft[key]) item[key] = editingDraft[key];
+      });
     }
     return item;
   }
@@ -1526,6 +2597,7 @@
       end: range.end,
       tag: task.tag,
       lockLevel: "soft",
+      notes: task.notes || "",
       linkedTaskId: task.id,
       source: "manual",
       createdBy: "user"
@@ -1672,6 +2744,12 @@
     render();
   }
 
+  function shiftSelectedDate(days) {
+    state.selectedDate = toDateText(addDays(parseDate(state.selectedDate), days));
+    saveState();
+    render();
+  }
+
   function removeTimelineItem(id) {
     state.events = state.events.filter(function (item) {
       return item.id !== id;
@@ -1735,6 +2813,7 @@
 
   function shouldIgnoreSwipeTarget(target) {
     if (target.closest(".view-nav .icon-button")) return false;
+    if (target.closest(".panel-head") && !target.closest("#quickAddButton, #closePanelButton")) return false;
 
     return Boolean(
       target.closest(
@@ -1747,7 +2826,9 @@
           "dialog",
           "a",
           ".opportunity",
+          ".aihot-card",
           ".task-row",
+          ".longtask-row",
           ".data-card",
           ".candidate-card",
           ".timeline-item",
@@ -1775,7 +2856,7 @@
       var elapsed = Date.now() - swipeState.time;
       swipeState = null;
 
-      if (elapsed > 900 || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      if (elapsed > 1200 || Math.abs(dx) < 34 || Math.abs(dx) < Math.abs(dy) * 0.85) return;
       if (event.target.closest(".view-nav .icon-button")) {
         suppressViewClick = true;
         window.setTimeout(function () {
@@ -1793,7 +2874,7 @@
       "wheel",
       function (event) {
         if (els.dialog.open || shouldIgnoreSwipeTarget(event.target)) return;
-        if (Math.abs(event.deltaX) < 42 || Math.abs(event.deltaX) < Math.abs(event.deltaY) * 1.2) return;
+        if (Math.abs(event.deltaX) < 24 || Math.abs(event.deltaX) < Math.abs(event.deltaY) * 0.8) return;
         event.preventDefault();
         setViewFromSwipe(event.deltaX > 0 ? "left" : "right");
       },
@@ -1821,6 +2902,31 @@
     els.quickAddButton.addEventListener("click", function () {
       openEditor(null);
     });
+    if (els.prevDayButton) {
+      els.prevDayButton.addEventListener("click", function () {
+        shiftSelectedDate(-1);
+      });
+      els.nextDayButton.addEventListener("click", function () {
+        shiftSelectedDate(1);
+      });
+      els.jumpTodayButton.addEventListener("click", function () {
+        state.selectedDate = toDateText(new Date());
+        saveState();
+        render();
+      });
+      document.querySelectorAll("[data-dashboard-view]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          setView(button.dataset.dashboardView);
+          if (button.dataset.dashboardView === "plan") setPlanTab("plan");
+        });
+      });
+      document.querySelectorAll("[data-timeline-mode]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          activeTimelineMode = button.dataset.timelineMode === "day" ? "day" : "project";
+          renderDashboard();
+        });
+      });
+    }
     els.planTabButton.addEventListener("click", function () {
       setPlanTab("plan");
     });
@@ -1847,6 +2953,25 @@
     els.authorizeGmailButton.addEventListener("click", authorizeGmail);
     els.syncGmailButton.addEventListener("click", syncGmailOpportunities);
     els.disconnectGmailButton.addEventListener("click", disconnectGmail);
+    els.refreshAiHotButton.addEventListener("click", loadAiHotItems);
+    els.searchAiHotButton.addEventListener("click", loadAiHotItems);
+    els.aiHotWindow.addEventListener("change", loadAiHotItems);
+    els.aiHotCategory.addEventListener("change", loadAiHotItems);
+    document.querySelectorAll("[data-aihot-window]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        els.aiHotWindow.value = button.dataset.aihotWindow;
+        loadAiHotItems();
+      });
+    });
+    document.querySelectorAll("[data-aihot-category]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        els.aiHotCategory.value = button.dataset.aihotCategory;
+        loadAiHotItems();
+      });
+    });
+    els.aiHotSearch.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") loadAiHotItems();
+    });
     els.chooseObsidianButton.addEventListener("click", chooseObsidianVault);
     els.syncCurrentButton.addEventListener("click", syncSelectedDateToObsidian);
     els.openObsidianDayButton.addEventListener("click", openSelectedDateInObsidian);
@@ -1870,6 +2995,19 @@
     els.commonTaskTitle.addEventListener("keydown", function (event) {
       if (event.key === "Enter") addCommonTask();
     });
+    if (els.addLongTaskButton) {
+      els.addLongTaskButton.addEventListener("click", addLongTask);
+      els.longTaskTitle.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") addLongTask();
+      });
+      document.querySelectorAll("[data-longtask-status]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          activeLongTaskStatus = button.dataset.longtaskStatus;
+          renderLongTasks();
+          setView("longtasks");
+        });
+      });
+    }
     els.focusInput.addEventListener("change", function () {
       state.focus = els.focusInput.value;
       saveState();
@@ -1919,11 +3057,11 @@
     });
     document.addEventListener("keydown", function (event) {
       if (els.dialog.open || shouldIgnoreKeyboardTarget(event.target)) return;
-      if (event.key === "ArrowLeft") {
+      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
         event.preventDefault();
         setViewFromSwipe("left");
       }
-      if (event.key === "ArrowRight") {
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
         event.preventDefault();
         setViewFromSwipe("right");
       }
@@ -1941,7 +3079,9 @@
   }
 
   function shouldIgnoreKeyboardTarget(target) {
-    return Boolean(target && target.closest && target.closest("input, select, textarea, button, [contenteditable='true']"));
+    if (!target || !target.closest) return false;
+    if (target.closest(".view-nav .icon-button")) return false;
+    return Boolean(target.closest("input, select, textarea, button, [contenteditable='true']"));
   }
 
   function bindLauncherDrag() {
@@ -2589,20 +3729,82 @@
   function addTask() {
     var title = els.taskInput.value.trim();
     if (!title) return;
-    state.tasks.unshift({
+    var task = {
       id: makeId("tsk"),
       type: "task",
       title: title,
-      priority: "medium",
-      estimatedMinutes: 30,
-      tag: "任务",
+      priority: els.taskPriorityInput.value || "medium",
+      estimatedMinutes: Math.max(15, snapMinutes(Number(els.taskMinutesInput.value) || 30)),
+      tag: els.taskTagInput.value.trim() || "任务",
+      notes: els.taskNotesInput.value.trim(),
       status: "planned",
       linkedTimeBlockIds: []
-    });
-    els.taskInput.value = "";
+    };
+
+    var block = taskBlockFromTaskFields(task);
+    if (block === false) return;
+    if (block && new Date(block.start) >= new Date(block.end)) {
+      showToast("任务时间范围无效，结束时间必须晚于开始时间。");
+      return;
+    }
+
+    var result = block ? rules.detectConflicts(timelineItems(), block) : { level: "none" };
+    state.tasks.unshift(task);
+    if (block && result.level !== "none") {
+      saveState();
+      openEditor(block);
+      showToast("任务已加入规划页；安排到时间轴时发现冲突，需要你确认。");
+      resetTaskForm();
+      renderPlan();
+      return;
+    }
+
+    if (block) {
+      state.timeBlocks.push(block);
+      markTaskScheduledWithBlock(task, block);
+      state.selectedDate = rules.isoDate(block.start);
+    }
+    resetTaskForm();
     saveState();
-    showToast("任务已加入规划页，还没有进入时间轴。");
+    showToast(block ? "任务已加入规划页，并安排为时间块。" : "任务已加入规划页，还没有进入时间轴。");
     render();
+  }
+
+  function taskBlockFromTaskFields(task) {
+    var startValue = els.taskStartInput.value;
+    var endValue = els.taskEndInput.value;
+    if (!startValue && !endValue) return null;
+    if (!startValue || !endValue) {
+      showToast("如果要直接安排到时间轴，请同时填写开始和结束时间。");
+      return false;
+    }
+
+    var dateText = els.taskDateInput.value || state.selectedDate;
+    return {
+      id: makeId("blk"),
+      type: "timeBlock",
+      title: task.title,
+      start: rules.withDateAndTime(dateText, startValue),
+      end: rules.withDateAndTime(dateText, endValue),
+      tag: task.tag,
+      lockLevel: els.taskLockInput.value || "soft",
+      notes: task.notes || "",
+      linkedTaskId: task.id,
+      source: "manual",
+      createdBy: "user"
+    };
+  }
+
+  function resetTaskForm() {
+    els.taskInput.value = "";
+    els.taskTagInput.value = "";
+    els.taskPriorityInput.value = "medium";
+    els.taskMinutesInput.value = "";
+    els.taskDateInput.value = state.selectedDate;
+    els.taskStartInput.value = "";
+    els.taskEndInput.value = "";
+    els.taskLockInput.value = "soft";
+    els.taskNotesInput.value = "";
   }
 
   function addCommonTask() {
@@ -2699,6 +3901,20 @@
   function monthTitle(dateText) {
     var date = parseDate(dateText);
     return date.getFullYear() + "年" + (date.getMonth() + 1) + "月";
+  }
+
+  function formatShortDate(date) {
+    return date.getMonth() + 1 + "月" + date.getDate() + "日";
+  }
+
+  function weekdayText(date) {
+    return "周" + ["日", "一", "二", "三", "四", "五", "六"][date.getDay()];
+  }
+
+  function addDays(date, days) {
+    var next = new Date(date);
+    next.setDate(next.getDate() + days);
+    return next;
   }
 
   function parseDate(dateText) {

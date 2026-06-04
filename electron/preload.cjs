@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld("codexCalendarAI", {
   extractCandidates: (payload) => ipcRenderer.invoke("ai:extract-candidates", payload)
 });
 
+contextBridge.exposeInMainWorld("codexCalendarAIHot", {
+  items: (payload) => ipcRenderer.invoke("aihot:items", payload),
+  openExternal: (url) => ipcRenderer.invoke("shell:open-external", url)
+});
+
 contextBridge.exposeInMainWorld("codexCalendarGmail", {
   startAuth: () => ipcRenderer.invoke("gmail:start-auth"),
   syncOpportunities: (payload) => ipcRenderer.invoke("gmail:sync-opportunities", payload)

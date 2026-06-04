@@ -55,6 +55,19 @@
     ],
     tasks: [],
     commonTasks: [],
+    longTasks: [
+      {
+        id: "lng-ai-products",
+        type: "research",
+        title: "持续追踪 AI 产品机会",
+        cadence: "weekly",
+        nextStep: "整理 3 条值得进一步研究的产品线索",
+        progress: 20,
+        status: "active",
+        createdAt: "2026-05-22T09:00:00",
+        lastMovedAt: ""
+      }
+    ],
     opportunities: [],
     review: {
       done: "RA 沟通材料准备完整，Quiz 没有拖到晚上。",
